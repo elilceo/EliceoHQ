@@ -1,0 +1,2197 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Eliceo's HQ — Life Operating System</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet">
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', '-apple-system', 'BlinkMacSystemFont', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background-color: #e6ecf5;
+      color: #0f172a;
+      user-select: none;
+    }
+    .allow-select {
+      user-select: text;
+    }
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+    .drawer-scroll::-webkit-scrollbar {
+      width: 5px;
+    }
+    .drawer-scroll::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    .drawer-scroll::-webkit-scrollbar-thumb {
+      background: rgba(148, 163, 184, 0.45);
+      border-radius: 9999px;
+    }
+    canvas#hq-canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      touch-action: none;
+      cursor: grab;
+    }
+    canvas#hq-canvas:active {
+      cursor: grabbing;
+    }
+  </style>
+</head>
+<body class="flex flex-col h-screen w-screen overflow-hidden font-sans antialiased">
+
+  <!-- Toast Notification with Optional Undo -->
+  <div id="toast-container" class="fixed top-24 left-1/2 -translate-x-1/2 z-50 flex flex-col items-center gap-2 pointer-events-none px-4 w-full max-w-md"></div>
+
+  <!-- Top Header + Sector Filter Pill Bar -->
+  <header class="z-30 bg-white/95 backdrop-blur-md border-b border-slate-200/90 shadow-xs shrink-0">
+    <div class="max-w-7xl mx-auto px-3.5 sm:px-6 pt-2.5 pb-2 flex items-center justify-between gap-2">
+      <!-- Brand & Live Status -->
+      <div class="flex items-center gap-2.5 min-w-0">
+        <button onclick="selectSector('home')" class="w-9 h-9 rounded-xl bg-gradient-to-br from-violet-600 to-indigo-700 flex items-center justify-center text-white shadow-md shadow-violet-500/25 shrink-0 cursor-pointer active:scale-95 transition" title="Open Home Base">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4" />
+          </svg>
+        </button>
+        <div class="min-w-0">
+          <div class="flex items-center gap-2">
+            <h1 class="text-base sm:text-xl font-black tracking-tight text-slate-900 truncate">Eliceo's HQ</h1>
+            <span id="live-clock-badge" class="hidden sm:inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-mono font-semibold bg-slate-100 text-slate-700 border border-slate-200">1:16 PM</span>
+            <span id="header-sprint-pill" onclick="selectSector('home')" class="hidden cursor-pointer items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-mono font-bold bg-amber-100 text-amber-800 border border-amber-300">
+              <span class="w-1.5 h-1.5 rounded-full bg-amber-500 animate-ping"></span>
+              <span id="header-sprint-time">45:00</span>
+            </span>
+          </div>
+          <p id="header-day-subtitle" class="text-[11px] sm:text-xs text-slate-500 font-medium truncate">Offline-Ready • Virtual Life Command Center</p>
+        </div>
+      </div>
+
+      <!-- Right Action Controls -->
+      <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
+        <!-- Shift / Off Day Quick Toggle -->
+        <button onclick="toggleDayModeQuick()" id="header-mode-btn" class="hidden md:flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold border border-slate-200/90 transition cursor-pointer" title="Toggle Walmart Shift Day vs Off/Campus Day">
+          <span id="header-mode-dot" class="w-2 h-2 rounded-full bg-emerald-500"></span>
+          <span id="header-mode-label">Shift Day</span>
+        </button>
+
+        <button onclick="openQuickCaptureModal()" class="px-3 py-2 rounded-xl bg-violet-600 hover:bg-violet-700 active:scale-95 text-white text-xs font-bold shadow-sm shadow-violet-600/25 transition flex items-center gap-1.5 cursor-pointer" title="Shortcut: N or /">
+          <span class="text-sm leading-none">+</span>
+          <span>Capture</span>
+          <span id="header-inbox-count" class="px-1.5 py-0.2 rounded-full bg-white/25 text-[10px] font-mono">0</span>
+        </button>
+
+        <button onclick="toggleBackupModal(true)" class="px-2.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 active:scale-95 text-slate-700 text-xs font-bold border border-slate-200/90 transition flex items-center gap-1 cursor-pointer" title="1-Tap Sync Link & JSON Backup">
+          <svg class="w-4 h-4 text-violet-600" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M8 7h12m0 0l-4-4m4 4l-4 4m0 6H4m0 0l4 4m-4-4l4-4" />
+          </svg>
+          <span class="hidden sm:inline">Sync</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- Horizontal Sector Filter Pills -->
+    <div class="max-w-7xl mx-auto px-3.5 sm:px-6 pb-2.5 pt-0.5 flex items-center gap-1.5 overflow-x-auto no-scrollbar" id="sector-pills-bar">
+      <!-- Populated by JS -->
+    </div>
+  </header>
+
+  <!-- Main Workspace: Full-Bleed Isometric 3D Office + Floating HUD + Slide-Over Drawer -->
+  <div class="relative flex-1 w-full h-full overflow-hidden">
+
+    <!-- Top-Left Floating Navigation Hint & Live Home Base Focus Radar -->
+    <div class="absolute top-3 left-3 sm:left-6 z-20 flex flex-wrap items-center gap-2 max-w-[calc(100%-1.5rem)] pointer-events-none">
+      <div class="hidden sm:flex bg-white/90 backdrop-blur-md border border-slate-200/90 shadow-xs rounded-full px-3.5 py-1.5 text-xs font-semibold text-slate-600 items-center gap-1.5">
+        <span>Drag to pan • Scroll/pinch to zoom • Click a room</span>
+      </div>
+
+      <!-- Home Base Focus Radar Directive Pill -->
+      <button onclick="focusRecommendedSector()" id="radar-pill-btn" class="pointer-events-auto bg-slate-900/95 hover:bg-slate-900 active:scale-98 backdrop-blur-md text-white border border-slate-700/90 shadow-lg rounded-full px-3.5 py-1.5 text-[11px] sm:text-xs font-bold flex items-center gap-2 transition cursor-pointer">
+        <span class="w-2 h-2 rounded-full bg-amber-400 animate-ping shrink-0"></span>
+        <span id="radar-pill-text" class="truncate max-w-[260px] sm:max-w-md">Home Base Radar: Scanning...</span>
+        <span class="text-amber-300 font-mono text-[10px] hidden sm:inline">→</span>
+      </button>
+    </div>
+
+    <!-- Isometric 3D Office Canvas -->
+    <canvas id="hq-canvas"></canvas>
+
+    <!-- Bottom-Left Live Schedule Window Pill (Mobile & Desktop) -->
+    <div id="timeline-hud-pill" onclick="selectSector('home')" class="hidden sm:flex absolute bottom-5 left-6 z-20 bg-white/95 hover:bg-white backdrop-blur-md border border-slate-200/90 shadow-md rounded-2xl px-4 py-2.5 items-center gap-3 cursor-pointer transition max-w-sm">
+      <div class="w-8 h-8 rounded-xl bg-violet-100 text-violet-700 flex items-center justify-center font-bold text-sm shrink-0">⏱</div>
+      <div class="min-w-0">
+        <div id="hud-block-time" class="text-[10px] font-mono font-bold uppercase tracking-wider text-violet-600">NOW • ENERGY WINDOW</div>
+        <div id="hud-block-title" class="text-xs font-extrabold text-slate-900 truncate">Loading schedule...</div>
+      </div>
+    </div>
+
+    <!-- Bottom-Right Camera Controls (+ / - / Fit / D-Pad) -->
+    <div id="camera-controls" class="absolute bottom-5 right-4 sm:right-6 z-20 flex flex-col items-end gap-1.5 transition-all duration-300">
+      <div class="flex items-center gap-1.5">
+        <div class="w-9 h-9 sm:w-10 sm:h-10"></div>
+        <button onclick="nudgeCamera(0, 80)" class="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-white/95 hover:bg-white active:scale-95 text-slate-800 shadow-md border border-slate-200/90 flex items-center justify-center text-xs font-bold transition cursor-pointer" title="Pan Up (↑)">▲</button>
+        <div class="w-9 h-9 sm:w-10 sm:h-10"></div>
+      </div>
+      <div class="flex items-center gap-1.5">
+        <button onclick="zoomCamera(1.2)" class="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-white/95 hover:bg-white active:scale-95 text-slate-800 shadow-md border border-slate-200/90 flex items-center justify-center text-base font-bold transition cursor-pointer" title="Zoom In">+</button>
+        <button onclick="nudgeCamera(90, 0)" class="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-white/95 hover:bg-white active:scale-95 text-slate-800 shadow-md border border-slate-200/90 flex items-center justify-center text-xs font-bold transition cursor-pointer" title="Pan Left (←)">◀</button>
+        <button onclick="fitCameraToOffice(true)" class="h-9 sm:h-10 px-3 sm:px-3.5 rounded-xl bg-violet-600 hover:bg-violet-700 active:scale-95 text-white shadow-md shadow-violet-600/30 flex items-center justify-center text-xs font-extrabold tracking-wide transition cursor-pointer" title="Fit Entire HQ">Fit</button>
+        <button onclick="nudgeCamera(-90, 0)" class="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-white/95 hover:bg-white active:scale-95 text-slate-800 shadow-md border border-slate-200/90 flex items-center justify-center text-xs font-bold transition cursor-pointer" title="Pan Right (→)">▶</button>
+      </div>
+      <div class="flex items-center gap-1.5">
+        <button onclick="zoomCamera(0.83)" class="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-white/95 hover:bg-white active:scale-95 text-slate-800 shadow-md border border-slate-200/90 flex items-center justify-center text-base font-bold transition cursor-pointer" title="Zoom Out">−</button>
+        <button onclick="nudgeCamera(0, -80)" class="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-white/95 hover:bg-white active:scale-95 text-slate-800 shadow-md border border-slate-200/90 flex items-center justify-center text-xs font-bold transition cursor-pointer" title="Pan Down (↓)">▼</button>
+        <div class="w-9 h-9 sm:w-10 sm:h-10"></div>
+      </div>
+    </div>
+
+    <!-- Sector Command Drawer (Bottom Sheet on Mobile, Right Side Panel on Desktop) -->
+    <aside id="sector-drawer" class="fixed md:absolute inset-x-0 bottom-0 md:inset-y-3 md:left-auto md:right-4 z-30 w-full md:w-[445px] max-h-[82vh] md:max-h-[calc(100%-1.5rem)] bg-white/98 backdrop-blur-xl border-t md:border border-slate-200/95 rounded-t-3xl md:rounded-2xl shadow-2xl flex flex-col transform translate-y-full md:translate-y-0 md:translate-x-[115%] transition-transform duration-300 ease-out">
+      <!-- Mobile Drag Handle -->
+      <div class="md:hidden w-full flex justify-center pt-2.5 pb-1 shrink-0 cursor-pointer" onclick="closeSectorDrawer()">
+        <div class="w-11 h-1.5 rounded-full bg-slate-300"></div>
+      </div>
+
+      <!-- Drawer Header -->
+      <div class="px-5 pt-3 pb-3.5 border-b border-slate-200/80 flex items-start justify-between gap-3 shrink-0">
+        <div class="min-w-0">
+          <div class="flex items-center gap-2 mb-1">
+            <span id="drawer-dot" class="w-2.5 h-2.5 rounded-full bg-violet-600 shrink-0"></span>
+            <span id="drawer-status-badge" class="px-2 py-0.5 rounded-md text-[10px] font-mono font-bold uppercase tracking-wider bg-violet-100 text-violet-700">COMMAND HUB</span>
+            <span id="drawer-agent-role" class="text-[11px] font-medium text-slate-400 truncate">Chief Productivity Officer</span>
+          </div>
+          <h2 id="drawer-title" class="text-lg sm:text-xl font-black text-slate-900 tracking-tight truncate">Home Base</h2>
+          <p id="drawer-subtitle" class="text-xs text-slate-500 truncate">Central Focus Radar, Sprint Timer & Triage</p>
+        </div>
+        <button onclick="closeSectorDrawer()" class="w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-600 flex items-center justify-center text-sm font-bold transition shrink-0 cursor-pointer" title="Close Drawer (Esc)">✕</button>
+      </div>
+
+      <!-- Drawer Scrollable Body -->
+      <div id="drawer-body" class="flex-1 overflow-y-auto drawer-scroll p-5 space-y-5 allow-select">
+        <!-- Populated dynamically -->
+      </div>
+    </aside>
+
+  </div>
+
+  <!-- 10-Second Quick Capture Modal -->
+  <div id="capture-modal" class="fixed inset-0 z-50 hidden bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white border border-slate-200 rounded-2xl max-w-md w-full p-5 shadow-2xl space-y-4">
+      <div class="flex items-center justify-between">
+        <div>
+          <h3 class="text-base font-extrabold text-slate-900">10-Second Brain Dump</h3>
+          <p class="text-xs text-slate-500">Drop into Home Base Inbox or route straight to a sector.</p>
+        </div>
+        <button onclick="closeQuickCaptureModal()" class="w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-600 flex items-center justify-center text-xs font-bold cursor-pointer">✕</button>
+      </div>
+
+      <form onsubmit="submitQuickCapture(event)" class="space-y-3">
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-1">Task, Video Hook, or Assignment</label>
+          <input type="text" id="modal-capture-text" required placeholder="e.g., Film 3 10s B-roll clips or Finish MyOpenMath Ch. 9" class="w-full bg-slate-50 border border-slate-300 focus:border-violet-600 rounded-xl px-3.5 py-2.5 text-sm text-slate-900 focus:outline-none" />
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">Destination Sector</label>
+            <select id="modal-capture-sector" class="w-full bg-slate-50 border border-slate-300 focus:border-violet-600 rounded-xl px-3 py-2.5 text-xs font-semibold text-slate-800 focus:outline-none">
+              <option value="inbox">📥 Home Base Inbox</option>
+              <option value="academics">📚 Academics (3.8+ GPA)</option>
+              <option value="career">💼 Income & Career</option>
+              <option value="creator">🎨 Creator Studio</option>
+              <option value="tiktok">📱 TikTok Shop</option>
+              <option value="health">⚡ Health & Recovery</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">Priority Level</label>
+            <select id="modal-capture-urgent" class="w-full bg-slate-50 border border-slate-300 focus:border-violet-600 rounded-xl px-3 py-2.5 text-xs font-semibold text-slate-800 focus:outline-none">
+              <option value="false">Normal Deliverable</option>
+              <option value="true">🔥 High Priority / Urgent</option>
+            </select>
+          </div>
+        </div>
+        <div class="flex items-center justify-end gap-2 pt-2">
+          <button type="button" onclick="closeQuickCaptureModal()" class="px-4 py-2 rounded-xl bg-slate-100 text-slate-600 text-xs font-semibold cursor-pointer">Cancel</button>
+          <button type="submit" class="px-5 py-2 rounded-xl bg-violet-600 hover:bg-violet-700 text-white text-xs font-bold shadow-sm cursor-pointer">Save to HQ</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Zero-Setup Cross-Device Sync & Backup Modal -->
+  <div id="backup-modal" class="fixed inset-0 z-50 hidden bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white border border-slate-200 rounded-2xl max-w-lg w-full p-5 sm:p-6 shadow-2xl space-y-4">
+      <div class="flex items-center justify-between">
+        <div>
+          <h3 class="text-base font-extrabold text-slate-900">MacBook Air ↔ iPhone 13 Sync</h3>
+          <p class="text-xs text-slate-500">Zero server required • Works offline & across devices</p>
+        </div>
+        <button onclick="toggleBackupModal(false)" class="w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-600 flex items-center justify-center text-xs font-bold cursor-pointer">✕</button>
+      </div>
+
+      <!-- 1-Tap Magic Sync Link -->
+      <div class="bg-violet-50 border border-violet-200 rounded-xl p-3.5 space-y-2">
+        <div class="text-xs font-extrabold text-violet-900">⚡ Option A: 1-Tap Magic Sync Link (AirDrop / iMessage)</div>
+        <p class="text-[11px] text-violet-700 leading-relaxed">
+          Generates a URL containing your live office state. AirDrop or iMessage this link from your MacBook to your iPhone (or vice versa) and opening it automatically loads your latest tasks.
+        </p>
+        <button onclick="copyMagicSyncURL()" class="w-full py-2 rounded-xl bg-violet-600 hover:bg-violet-700 text-white font-bold text-xs shadow-xs transition cursor-pointer">
+          Copy Magic Sync Link to Clipboard
+        </button>
+      </div>
+
+      <!-- Option B: JSON File / Code -->
+      <div class="space-y-2">
+        <div class="text-xs font-extrabold text-slate-800">💾 Option B: JSON Snapshot Backup</div>
+        <div class="flex flex-wrap gap-2">
+          <button onclick="exportJSONFile()" class="px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-bold text-xs transition cursor-pointer">Download .JSON</button>
+          <button onclick="copyJSONToClipboard()" class="px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 font-semibold text-xs border border-slate-300 transition cursor-pointer">Copy Raw JSON</button>
+        </div>
+        <textarea id="import-json-area" rows="3" placeholder="Paste JSON backup here to restore..." class="w-full bg-slate-50 border border-slate-300 rounded-xl p-2.5 text-[11px] font-mono text-slate-800 focus:outline-none"></textarea>
+        <div class="flex items-center justify-between pt-1">
+          <button onclick="importJSONData()" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs transition cursor-pointer">Restore Pasted JSON</button>
+          <button onclick="toggleBackupModal(false)" class="px-4 py-2 rounded-xl bg-slate-100 text-slate-700 text-xs font-semibold cursor-pointer">Close</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // =========================================================================
+    // 1. PERSISTENT STATE & ELICEO'S REAL-LIFE OPERATING SYSTEM DATA
+    // =========================================================================
+    const STORAGE_KEY = 'eliceo_hq_isometric_v2';
+
+    const DEFAULT_STATE = {
+      selectedSector: null,
+      dayMode: 'workday', // 'workday' (Walmart 40h shift) or 'offday' (Campus / Off Day)
+      oneProductiveTask: {
+        sectorId: 'academics',
+        text: 'Finish Sociology Dec 16 final study guide + Ch. 8–10 MyOpenMath sprint',
+        completed: false
+      },
+      riftUnlocked: false,
+      sprintsCompleted: 1,
+      inbox: [
+        { id: 'inb-1', text: 'Check Blackboard/Canvas final exam rubrics & due dates', suggestedSector: 'academics' },
+        { id: 'inb-2', text: 'Batch film 3 compliant 10-sec 9:16 physical product B-roll clips', suggestedSector: 'tiktok' }
+      ],
+      weeklyReview: {
+        worked: '5:30–6:30 PM decompression buffer after 20k-step shifts before touching laptop.',
+        slipped: 'Started scrolling right after shift instead of locking in the 6:30 PM sprint.',
+        oneThing: 'Protect the 6:30–8:00 PM One Productive Task block before opening League.'
+      },
+      metrics: {
+        gpaTarget: '3.8+',
+        transferYear: '2028 UW–Madison',
+        shiftHoursLogged: 32,
+        shiftStepsToday: 18400,
+        weightStart: 278,
+        weightCurrent: 264,
+        lunchPackedToday: true,
+        waterLitreToday: true
+      },
+      sectors: {
+        home: {
+          id: 'home',
+          name: 'Home Base',
+          shortLabel: 'Home Base',
+          agentRole: 'Chief Productivity Officer',
+          subtitle: 'Focus Radar • Sprint Timer • Triage & Rift Gate',
+          accentHex: '#7c3aed',
+          badgeBg: 'bg-violet-100 text-violet-700',
+          goal90: 'Keep all 5 life sectors aligned without post-shift burnout. Cap weekday deep work at 90 minutes.',
+          weeklyPriority: 'Execute 1 daily "One Productive Task" in your peak window before gaming.',
+          notes: 'Rule: Never open League of Legends (Top/Jungle), Roblox, Balatro, or One Piece until Today’s One Productive Task is complete.'
+        },
+        academics: {
+          id: 'academics',
+          name: 'Academics',
+          shortLabel: 'Academics',
+          agentRole: 'UW–Madison Transfer Lead',
+          subtitle: 'Madison College • 3.8+ GPA Non-Negotiable',
+          accentHex: '#2563eb',
+          badgeBg: 'bg-blue-100 text-blue-700',
+          goal90: 'Maintain a 3.8+ GPA at Madison College to stay locked on the 2028 UW–Madison Business/Econ transfer track.',
+          weeklyPriority: 'Zero missing assignments; finish finals & homework blocks before weekend shifts.',
+          tasks: [
+            { id: 'ac-1', text: 'Sociology Dec 16 Final — complete study guide & flashcard pass', done: false, urgent: true },
+            { id: 'ac-2', text: 'Intermediate Algebra — finish Ch. 8–10 MyOpenMath homework sprint', done: false, urgent: true },
+            { id: 'ac-3', text: 'English 1 — final proofread & submit Marvel AI paper', done: false, urgent: false },
+            { id: 'ac-4', text: 'Listen to BookPlayer audio notes during morning commute', done: true, urgent: false }
+          ],
+          notes: 'Priority #1 pillar. If an extra Walmart shift threatens an exam or deadline, decline the shift.'
+        },
+        career: {
+          id: 'career',
+          name: 'Income & Career',
+          shortLabel: 'Income & Career',
+          agentRole: 'Finance & Wealth Ops',
+          subtitle: 'Walmart 40h • Banking Transition • Robinhood VOO',
+          accentHex: '#059669',
+          badgeBg: 'bg-emerald-100 text-emerald-700',
+          goal90: 'Sustain full-time Walmart income while applying for Spring/Summer 2027 banking/teller roles & auto-investing into VOO.',
+          weeklyPriority: 'Work 40 hrs; submit 1–2 targeted bank teller/finance applications.',
+          tasks: [
+            { id: 'ca-1', text: 'Submit 1 targeted Madison bank teller / credit union application', done: false, urgent: true },
+            { id: 'ca-2', text: 'Verify weekly VOO auto-investment in Robinhood (Roth IRA + brokerage)', done: false, urgent: false },
+            { id: 'ca-3', text: 'Run 5-min inbox sweep on Walmart 1-hr meal break', done: true, urgent: false }
+          ],
+          notes: 'Target: Transition from retail floor to entry-level banking/finance in 2027 for better hours and resume leverage.'
+        },
+        creator: {
+          id: 'creator',
+          name: 'Creator Studio',
+          shortLabel: 'Creator Studio',
+          agentRole: 'Channel Producer',
+          subtitle: 'elilceo (12k+ subs) & ELUSIVE BLOCKS (5k+ subs)',
+          accentHex: '#d97706',
+          badgeBg: 'bg-amber-100 text-amber-700',
+          goal90: 'Grow elilceo (art/Krita) and ELUSIVE BLOCKS (Roblox) consistently with repeatable low-friction uploads.',
+          weeklyPriority: '1 Krita livestream or speed-draw Short + 1–2 Roblox uploads.',
+          tasks: [
+            { id: 'cr-1', text: '[elilceo] Record & export 1 Krita ink/comic speed-draw Short', done: false, urgent: false },
+            { id: 'cr-2', text: '[ELUSIVE BLOCKS] Edit & schedule 1 Roblox gameplay/dev Short', done: false, urgent: false },
+            { id: 'cr-3', text: 'Park raw video hooks in Content Vault instead of starting mid-week', done: true, urgent: false }
+          ],
+          contentVault: [
+            'elilceo: Top-lane League champ ink sketch timelapse (45s Short)',
+            'ELUSIVE BLOCKS: Hidden Roblox mechanics / Obby challenge edit'
+          ],
+          notes: 'Keep creative sessions bounded to Tue/Thu 6:30–8:00 PM or off-day morning blocks.'
+        },
+        tiktok: {
+          id: 'tiktok',
+          name: 'TikTok Shop',
+          shortLabel: 'TikTok Shop',
+          agentRole: 'E-Commerce Studio',
+          subtitle: 'Eliceo & Co. / dealsbyeliceo • Compliant UGC',
+          accentHex: '#e11d48',
+          badgeBg: 'bg-rose-100 text-rose-700',
+          goal90: 'Keep Eliceo & Co. compliant and profitable with fast, repeatable 10-second physical product B-roll.',
+          weeklyPriority: 'Batch film 10–15 compliant 10-second 9:16 B-roll videos.',
+          complianceChecks: {
+            realFootage: true,
+            vertical916: true,
+            tenSecHook: false,
+            noAiVisuals: true
+          },
+          tasks: [
+            { id: 'tt-1', text: 'Batch film 3 real physical product B-roll clips (10s, 9:16 vertical)', done: false, urgent: true },
+            { id: 'tt-2', text: 'Audit sample pipeline — decline low-margin items with high filming friction', done: false, urgent: false }
+          ],
+          notes: 'COMPLIANCE RULE: Real physical B-roll only. Zero AI-generated product visuals or unverified claims.'
+        },
+        health: {
+          id: 'health',
+          name: 'Health & Recovery',
+          shortLabel: 'Health',
+          agentRole: 'Recovery & Stamina Coach',
+          subtitle: '278 → 264 lb Momentum • 20k Steps • 7h+ Sleep',
+          accentHex: '#0d9488',
+          badgeBg: 'bg-teal-100 text-teal-700',
+          goal90: 'Continue steady fat loss (building on 278 → 264 lb progress) and prevent post-shift physical burnout.',
+          weeklyPriority: '7+ hours sleep on work nights; 1–2 mobility/yoga sessions for foot/back recovery.',
+          tasks: [
+            { id: 'he-1', text: 'Pack high-protein lunch + 1L water bottle + black coffee before shift', done: true, urgent: false },
+            { id: 'he-2', text: 'Mandatory 5:30–6:30 PM decompression buffer after 15k–22k shift steps', done: false, urgent: false },
+            { id: 'he-3', text: '10:00 PM phone-away shutdown for 7+ hours sleep', done: false, urgent: false }
+          ],
+          notes: 'Your physical energy is the engine. Never skip the 1-hour post-shift decompression buffer.'
+        }
+      }
+    };
+
+    let state = loadState();
+    let lastDeletedBackup = null;
+
+    function loadState() {
+      // 1. Check if URL hash contains a Magic Sync payload (#sync=...)
+      try {
+        if (window.location.hash && window.location.hash.startsWith('#sync=')) {
+          const encoded = window.location.hash.slice(6);
+          const jsonStr = decodeURIComponent(escape(atob(encoded)));
+          const synced = JSON.parse(jsonStr);
+          if (synced && synced.sectors) {
+            history.replaceState(null, '', window.location.pathname + window.location.search);
+            const merged = deepMergeState(synced);
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(merged));
+            setTimeout(() => showToast('Synced office state from Magic Link!'), 400);
+            return merged;
+          }
+        }
+      } catch (e) {
+        console.warn('Hash sync parse skipped', e);
+      }
+
+      // 2. Otherwise load from localStorage
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return structuredClone(DEFAULT_STATE);
+        return deepMergeState(JSON.parse(raw));
+      } catch (e) {
+        return structuredClone(DEFAULT_STATE);
+      }
+    }
+
+    function deepMergeState(parsed) {
+      return {
+        ...structuredClone(DEFAULT_STATE),
+        ...parsed,
+        oneProductiveTask: { ...DEFAULT_STATE.oneProductiveTask, ...(parsed.oneProductiveTask || {}) },
+        weeklyReview: { ...DEFAULT_STATE.weeklyReview, ...(parsed.weeklyReview || {}) },
+        metrics: { ...DEFAULT_STATE.metrics, ...(parsed.metrics || {}) },
+        sectors: {
+          home: { ...DEFAULT_STATE.sectors.home, ...(parsed.sectors?.home || {}) },
+          academics: { ...DEFAULT_STATE.sectors.academics, ...(parsed.sectors?.academics || {}) },
+          career: { ...DEFAULT_STATE.sectors.career, ...(parsed.sectors?.career || {}) },
+          creator: {
+            ...DEFAULT_STATE.sectors.creator,
+            ...(parsed.sectors?.creator || {}),
+            contentVault: parsed.sectors?.creator?.contentVault || DEFAULT_STATE.sectors.creator.contentVault
+          },
+          tiktok: {
+            ...DEFAULT_STATE.sectors.tiktok,
+            ...(parsed.sectors?.tiktok || {}),
+            complianceChecks: {
+              ...DEFAULT_STATE.sectors.tiktok.complianceChecks,
+              ...(parsed.sectors?.tiktok?.complianceChecks || {})
+            }
+          },
+          health: { ...DEFAULT_STATE.sectors.health, ...(parsed.sectors?.health || {}) }
+        }
+      };
+    }
+
+    function saveState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      } catch (e) {
+        console.warn('LocalStorage save failed', e);
+      }
+    }
+
+    // =========================================================================
+    // 2. BUILT-IN FOCUS SPRINT TIMER + WEB AUDIO CHIME (ZERO EXTERNAL FILES)
+    // =========================================================================
+    const timer = {
+      durationSec: 45 * 60,
+      remainingSec: 45 * 60,
+      running: false,
+      intervalId: null
+    };
+
+    function playCompletionChime() {
+      try {
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        if (!AudioCtx) return;
+        const ctx = new AudioCtx();
+        const notes = [523.25, 659.25, 783.99, 1046.50]; // C5, E5, G5, C6
+        notes.forEach((freq, idx) => {
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(freq, ctx.currentTime + idx * 0.14);
+          gain.gain.setValueAtTime(0.001, ctx.currentTime + idx * 0.14);
+          gain.gain.exponentialRampToValueAtTime(0.16, ctx.currentTime + idx * 0.14 + 0.03);
+          gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + idx * 0.14 + 0.55);
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start(ctx.currentTime + idx * 0.14);
+          osc.stop(ctx.currentTime + idx * 0.14 + 0.6);
+        });
+      } catch (e) {
+        // Audio blocked by browser policy until interaction
+      }
+    }
+
+    function setSprintMinutes(mins) {
+      if (timer.running) stopSprintTimer();
+      timer.durationSec = mins * 60;
+      timer.remainingSec = mins * 60;
+      updateTimerUI();
+    }
+
+    function toggleSprintTimer() {
+      if (timer.running) {
+        stopSprintTimer();
+      } else {
+        timer.running = true;
+        timer.intervalId = setInterval(() => {
+          if (timer.remainingSec > 0) {
+            timer.remainingSec--;
+            updateTimerUI();
+          } else {
+            stopSprintTimer();
+            playCompletionChime();
+            state.sprintsCompleted = (state.sprintsCompleted || 0) + 1;
+            saveState();
+            updateTimerUI();
+            showToast('Sprint complete! Great work — check off your deliverable.');
+          }
+        }, 1000);
+        updateTimerUI();
+      }
+    }
+
+    function stopSprintTimer() {
+      timer.running = false;
+      if (timer.intervalId) {
+        clearInterval(timer.intervalId);
+        timer.intervalId = null;
+      }
+      updateTimerUI();
+    }
+
+    function resetSprintTimer() {
+      stopSprintTimer();
+      timer.remainingSec = timer.durationSec;
+      updateTimerUI();
+    }
+
+    function formatSeconds(sec) {
+      const m = Math.floor(sec / 60);
+      const s = sec % 60;
+      return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+    }
+
+    function updateTimerUI() {
+      const formatted = formatSeconds(timer.remainingSec);
+      const headerPill = document.getElementById('header-sprint-pill');
+      const headerTime = document.getElementById('header-sprint-time');
+      if (headerPill && headerTime) {
+        headerTime.textContent = formatted;
+        if (timer.running) {
+          headerPill.classList.remove('hidden');
+          headerPill.classList.add('inline-flex');
+        } else {
+          headerPill.classList.add('hidden');
+          headerPill.classList.remove('inline-flex');
+        }
+      }
+
+      const drawerDisplay = document.getElementById('sprint-clock-display');
+      const drawerBtn = document.getElementById('sprint-toggle-btn');
+      if (drawerDisplay) drawerDisplay.textContent = formatted;
+      if (drawerBtn) {
+        drawerBtn.textContent = timer.running ? 'Pause Sprint' : 'Start Focus Sprint';
+        drawerBtn.className = timer.running
+          ? 'flex-1 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-slate-950 font-extrabold text-xs transition cursor-pointer'
+          : 'flex-1 py-2.5 rounded-xl bg-violet-600 hover:bg-violet-700 text-white font-extrabold text-xs shadow-xs transition cursor-pointer';
+      }
+    }
+
+    // =========================================================================
+    // 3. HOME BASE SMART FOCUS RADAR & DAILY ENERGY SCHEDULE ENGINE
+    // =========================================================================
+    function getCurrentScheduleBlock() {
+      const now = new Date();
+      const decHour = now.getHours() + now.getMinutes() / 60;
+      const isWork = state.dayMode === 'workday';
+
+      if (isWork) {
+        if (decHour < 8) return { time: '6:45 AM – 7:45 AM', title: 'Morning Prep, Black Coffee & Flashcards', sectorId: 'academics' };
+        if (decHour < 12) return { time: '8:00 AM – 12:00 PM', title: 'Walmart Shift — Morning Floor Block', sectorId: 'career' };
+        if (decHour < 13.5) return { time: '12:00 PM – 1:00 PM', title: 'Meal Break • 5-Min Home Base Inbox Triage', sectorId: 'home' };
+        if (decHour < 17) return { time: '1:00 PM – 5:00 PM', title: 'Walmart Shift — Afternoon Floor Block (15k–22k Steps)', sectorId: 'career' };
+        if (decHour < 18.5) return { time: '5:30 PM – 6:30 PM', title: 'Mandatory Decompression Buffer (Eat & Rest)', sectorId: 'health' };
+        if (decHour < 20) return { time: '6:30 PM – 8:00 PM', title: 'Peak Evening Window: One Productive Task', sectorId: 'academics' };
+        if (decHour < 22) return { time: '8:00 PM – 10:00 PM', title: 'Earn the Rift — Guilt-Free Play Window', sectorId: 'home' };
+        return { time: '10:00 PM – 6:45 AM', title: 'Shutdown & 7+ Hrs Sleep Recovery', sectorId: 'health' };
+      } else {
+        if (decHour < 9.5) return { time: '8:00 AM – 9:30 AM', title: 'Slow Morning, Coffee & Weekly Big 3 Check', sectorId: 'home' };
+        if (decHour < 11.5) return { time: '9:30 AM – 11:30 AM', title: 'Peak Brain Deep Work (Academics / Career)', sectorId: 'academics' };
+        if (decHour < 14) return { time: '11:30 AM – 2:00 PM', title: 'Creator Studio & TikTok Shop Batch Sprint', sectorId: 'tiktok' };
+        if (decHour < 18.5) return { time: '2:00 PM – 6:30 PM', title: 'Intentional Recharge, Errands & Mobility', sectorId: 'health' };
+        if (decHour < 22) return { time: '6:30 PM – 10:00 PM', title: 'Earn the Rift — Open Recreation', sectorId: 'home' };
+        return { time: '10:00 PM – 8:00 AM', title: 'Shutdown & Sleep Recovery', sectorId: 'health' };
+      }
+    }
+
+    function computeFocusRecommendation() {
+      const now = new Date();
+      const decHour = now.getHours() + now.getMinutes() / 60;
+      const isWorkday = state.dayMode === 'workday';
+
+      const sectorScores = ['academics', 'career', 'tiktok', 'creator', 'health'].map(id => {
+        const sec = state.sectors[id];
+        const pending = (sec.tasks || []).filter(t => !t.done);
+        const urgent = pending.filter(t => t.urgent);
+        const baseWeight = id === 'academics' ? 26 : id === 'career' ? 16 : id === 'tiktok' ? 14 : 10;
+        const score = baseWeight + urgent.length * 22 + pending.length * 6;
+        return { id, sec, pending, urgent, score };
+      }).sort((a, b) => b.score - a.score);
+
+      const topSector = sectorScores[0];
+
+      // Lunch break triage window (12:00 PM - 1:30 PM on shift days)
+      if (isWorkday && decHour >= 12 && decHour < 13.5 && state.inbox.length > 0) {
+        return {
+          sectorId: 'home',
+          sectorName: 'Home Base (Lunch Triage)',
+          headline: `Lunch Break Sweep: ${state.inbox.length} Item(s) in Inbox`,
+          reason: 'Clear your quick capture inbox on break now so your 6:30 PM evening window stays 100% execution-focused.',
+          nextAction: 'Open Home Base → Triage Inbox in 2 minutes'
+        };
+      }
+
+      // Post-shift decompression buffer (5:30 PM - 6:30 PM)
+      if (isWorkday && decHour >= 17 && decHour < 18.5) {
+        return {
+          sectorId: 'health',
+          sectorName: 'Health & Recovery',
+          headline: 'Post-Shift Decompression Buffer (5:30–6:30 PM)',
+          reason: 'You just logged 15k–22k steps on the floor. Eat dinner, shower, and rest before starting your 6:30 PM sprint.',
+          nextAction: `Recharge until 6:30 PM, then hit ${topSector.sec.name}`
+        };
+      }
+
+      // Evening "Earn the Rift" window (8:00 PM - 10:00 PM)
+      if (decHour >= 20 && decHour < 22) {
+        if (state.oneProductiveTask.completed) {
+          return {
+            sectorId: 'home',
+            sectorName: 'Home Base — Rift Unlocked',
+            headline: 'Daily Deliverable Crushed — Earn the Rift!',
+            reason: 'You finished today’s One Productive Task. Enjoy League (Top/Jungle), Roblox, Balatro, or One Piece guilt-free.',
+            nextAction: 'Shut down screens at 10:00 PM for 7+ hrs sleep'
+          };
+        } else {
+          return {
+            sectorId: topSector.id,
+            sectorName: topSector.sec.name,
+            headline: `Run a 45m Sprint in ${topSector.sec.name} to Unlock the Rift`,
+            reason: `${topSector.pending.length} open item(s) waiting here. Finish one deliverable before opening games.`,
+            nextAction: topSector.urgent[0]?.text || topSector.pending[0]?.text || topSector.sec.weeklyPriority
+          };
+        }
+      }
+
+      // Late-night shutdown (10:00 PM - 6:00 AM)
+      if (decHour >= 22 || decHour < 6) {
+        return {
+          sectorId: 'health',
+          sectorName: 'Health & Recovery',
+          headline: '10:00 PM Shutdown Window — Protect Tomorrow’s Energy',
+          reason: '7+ hours of sleep keeps your 3.8+ GPA and 40-hour Walmart schedule sustainable.',
+          nextAction: 'Set tomorrow’s One Productive Task in Home Base & charge phone away from bed'
+        };
+      }
+
+      const nextTaskText = topSector.urgent[0]?.text || topSector.pending[0]?.text || topSector.sec.weeklyPriority;
+      return {
+        sectorId: topSector.id,
+        sectorName: topSector.sec.name,
+        headline: `Focus Here Now: ${topSector.sec.name}`,
+        reason: topSector.urgent.length > 0
+          ? `${topSector.urgent.length} priority item(s) flagged in ${topSector.sec.name} (${topSector.pending.length} total open).`
+          : `Highest-leverage life pillar right now (${topSector.pending.length} open deliverables).`,
+        nextAction: nextTaskText
+      };
+    }
+
+    // =========================================================================
+    // 4. ISOMETRIC 3D ARCHITECTURAL GLASS OFFICE ENGINE (HTML5 CANVAS)
+    // =========================================================================
+    const canvas = document.getElementById('hq-canvas');
+    const ctx = canvas.getContext('2d');
+
+    const ROOM_DEFS = [
+      {
+        id: 'academics',
+        x1: -13.5, y1: -10.5, x2: -2.2, y2: -3.2,
+        wallColor: 'rgba(59, 130, 246, 0.22)',
+        floorTint: 'rgba(239, 246, 255, 0.90)',
+        accent: '#2563eb',
+        furniture: 'study_dual_monitors',
+        agent: { offsetX: -7.8, offsetY: -6.8, shirt: '#2563eb', hair: '#1e293b', action: 'typing', bubble: '3.8+ GPA' }
+      },
+      {
+        id: 'career',
+        x1: 2.2, y1: -10.5, x2: 13.5, y2: -3.2,
+        wallColor: 'rgba(16, 185, 129, 0.22)',
+        floorTint: 'rgba(236, 253, 245, 0.90)',
+        accent: '#059669',
+        furniture: 'conference_finance',
+        agent: { offsetX: 7.8, offsetY: -6.8, shirt: '#059669', hair: '#0f172a', action: 'analyzing', bubble: 'VOO + Bank' }
+      },
+      {
+        id: 'home',
+        x1: -4.6, y1: -2.6, x2: 4.6, y2: 3.4,
+        wallColor: 'rgba(124, 58, 237, 0.30)',
+        floorTint: 'rgba(245, 243, 255, 0.95)',
+        accent: '#7c3aed',
+        furniture: 'command_hub',
+        agent: { offsetX: 0, offsetY: 0.4, shirt: '#7c3aed', hair: '#1e1b4b', action: 'commanding', bubble: 'Focus Radar' }
+      },
+      {
+        id: 'creator',
+        x1: -13.5, y1: -2.6, x2: -5.4, y2: 10.5,
+        wallColor: 'rgba(217, 119, 6, 0.22)',
+        floorTint: 'rgba(255, 251, 235, 0.90)',
+        accent: '#d97706',
+        furniture: 'creator_studio',
+        agent: { offsetX: -9.4, offsetY: 3.8, shirt: '#d97706', hair: '#27272a', action: 'drawing', bubble: 'Krita / Roblox' }
+      },
+      {
+        id: 'tiktok',
+        x1: 5.4, y1: -2.6, x2: 13.5, y2: 10.5,
+        wallColor: 'rgba(225, 29, 72, 0.22)',
+        floorTint: 'rgba(255, 241, 242, 0.90)',
+        accent: '#e11d48',
+        furniture: 'tiktok_stage',
+        agent: { offsetX: 9.4, offsetY: 3.8, shirt: '#e11d48', hair: '#18181b', action: 'filming', bubble: '10s B-Roll' }
+      },
+      {
+        id: 'health',
+        x1: -4.6, y1: 4.0, x2: 4.6, y2: 10.5,
+        wallColor: 'rgba(13, 148, 136, 0.22)',
+        floorTint: 'rgba(240, 253, 250, 0.92)',
+        accent: '#0d9488',
+        furniture: 'wellness_lounge',
+        agent: { offsetX: 0, offsetY: 7.2, shirt: '#0d9488', hair: '#1e293b', action: 'stretching', bubble: '264 lb • 20k' }
+      }
+    ];
+
+    const PLANTS = [
+      [-13.8, -10.8], [0, -10.8], [13.8, -10.8],
+      [-5.0, -6.5], [5.0, -6.5],
+      [-5.0, 0.4], [5.0, 0.4],
+      [-13.8, 3.8], [13.8, 3.8],
+      [-13.8, 10.8], [-5.0, 10.8], [5.0, 10.8], [13.8, 10.8]
+    ];
+
+    const camera = {
+      x: 0,
+      y: 0,
+      zoom: 1,
+      targetX: 0,
+      targetY: 0,
+      targetZoom: 1,
+      isoAngle: 0.52,
+      tileScale: 24
+    };
+
+    let dpr = window.devicePixelRatio || 1;
+    let canvasWidth = 0;
+    let canvasHeight = 0;
+    let hoveredRoomId = null;
+    let screenRoomPolygons = [];
+    let screenPillRects = [];
+
+    function resizeCanvas() {
+      const rect = canvas.parentElement.getBoundingClientRect();
+      dpr = window.devicePixelRatio || 1;
+      canvasWidth = rect.width;
+      canvasHeight = rect.height;
+      canvas.width = canvasWidth * dpr;
+      canvas.height = canvasHeight * dpr;
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+
+    function worldToScreen(wx, wy, wz = 0) {
+      const scale = camera.tileScale * camera.zoom;
+      const isoX = (wx - wy) * Math.cos(camera.isoAngle) * scale;
+      const isoY = ((wx + wy) * Math.sin(camera.isoAngle) - wz * 1.15) * scale;
+      return {
+        x: canvasWidth * 0.5 + camera.x + isoX,
+        y: canvasHeight * 0.52 + camera.y + isoY
+      };
+    }
+
+    function fitCameraToOffice(animated = true) {
+      const isMobile = canvasWidth < 768;
+      const baseSpan = isMobile ? 630 : 870;
+      const fitZoom = Math.max(0.55, Math.min(1.45, Math.min(canvasWidth, canvasHeight * 1.15) / baseSpan));
+      const offsetY = isMobile ? -32 : -8;
+      if (animated) {
+        camera.targetX = 0;
+        camera.targetY = offsetY;
+        camera.targetZoom = fitZoom;
+      } else {
+        camera.x = camera.targetX = 0;
+        camera.y = camera.targetY = offsetY;
+        camera.zoom = camera.targetZoom = fitZoom;
+      }
+    }
+
+    function focusCameraOnRoom(roomId) {
+      const room = ROOM_DEFS.find(r => r.id === roomId);
+      if (!room) {
+        fitCameraToOffice(true);
+        return;
+      }
+      const cx = (room.x1 + room.x2) * 0.5;
+      const cy = (room.y1 + room.y2) * 0.5;
+      const targetZoom = canvasWidth < 768 ? 1.15 : 1.35;
+      const scale = camera.tileScale * targetZoom;
+      const isoX = (cx - cy) * Math.cos(camera.isoAngle) * scale;
+      const isoY = (cx + cy) * Math.sin(camera.isoAngle) * scale;
+
+      const drawerOffsetX = canvasWidth >= 768 ? -185 : 0;
+      const drawerOffsetY = canvasWidth < 768 ? -140 : 0;
+
+      camera.targetX = -isoX + drawerOffsetX;
+      camera.targetY = -isoY + drawerOffsetY;
+      camera.targetZoom = targetZoom;
+    }
+
+    function zoomCamera(factor) {
+      camera.targetZoom = Math.max(0.45, Math.min(2.4, camera.targetZoom * factor));
+    }
+
+    function nudgeCamera(dx, dy) {
+      camera.targetX += dx;
+      camera.targetY += dy;
+    }
+
+    function drawIsoBox(x1, y1, x2, y2, zBottom, zTop, colors) {
+      const p00b = worldToScreen(x1, y1, zBottom);
+      const p10b = worldToScreen(x2, y1, zBottom);
+      const p11b = worldToScreen(x2, y2, zBottom);
+      const p01b = worldToScreen(x1, y2, zBottom);
+
+      const p00t = worldToScreen(x1, y1, zTop);
+      const p10t = worldToScreen(x2, y1, zTop);
+      const p11t = worldToScreen(x2, y2, zTop);
+      const p01t = worldToScreen(x1, y2, zTop);
+
+      if (colors.left) {
+        ctx.beginPath();
+        ctx.moveTo(p01b.x, p01b.y);
+        ctx.lineTo(p11b.x, p11b.y);
+        ctx.lineTo(p11t.x, p11t.y);
+        ctx.lineTo(p01t.x, p01t.y);
+        ctx.closePath();
+        ctx.fillStyle = colors.left;
+        ctx.fill();
+        if (colors.stroke) {
+          ctx.strokeStyle = colors.stroke;
+          ctx.lineWidth = 1;
+          ctx.stroke();
+        }
+      }
+
+      if (colors.right) {
+        ctx.beginPath();
+        ctx.moveTo(p10b.x, p10b.y);
+        ctx.lineTo(p11b.x, p11b.y);
+        ctx.lineTo(p11t.x, p11t.y);
+        ctx.lineTo(p10t.x, p10t.y);
+        ctx.closePath();
+        ctx.fillStyle = colors.right;
+        ctx.fill();
+        if (colors.stroke) {
+          ctx.strokeStyle = colors.stroke;
+          ctx.lineWidth = 1;
+          ctx.stroke();
+        }
+      }
+
+      if (colors.top) {
+        ctx.beginPath();
+        ctx.moveTo(p00t.x, p00t.y);
+        ctx.lineTo(p10t.x, p10t.y);
+        ctx.lineTo(p11t.x, p11t.y);
+        ctx.lineTo(p01t.x, p01t.y);
+        ctx.closePath();
+        ctx.fillStyle = colors.top;
+        ctx.fill();
+        if (colors.stroke) {
+          ctx.strokeStyle = colors.stroke;
+          ctx.lineWidth = 1;
+          ctx.stroke();
+        }
+      }
+    }
+
+    function drawGlassWall(ax, ay, bx, by, height, tint = 'rgba(148, 163, 184, 0.16)', frameColor = 'rgba(71, 85, 105, 0.55)') {
+      const a0 = worldToScreen(ax, ay, 0);
+      const b0 = worldToScreen(bx, by, 0);
+      const a1 = worldToScreen(ax, ay, height);
+      const b1 = worldToScreen(bx, by, height);
+
+      ctx.beginPath();
+      ctx.moveTo(a0.x, a0.y);
+      ctx.lineTo(b0.x, b0.y);
+      ctx.lineTo(b1.x, b1.y);
+      ctx.lineTo(a1.x, a1.y);
+      ctx.closePath();
+      ctx.fillStyle = tint;
+      ctx.fill();
+
+      ctx.strokeStyle = frameColor;
+      ctx.lineWidth = 1.25;
+      ctx.stroke();
+
+      // Architectural aluminum mullions at 1/3 and 2/3 spans
+      [0.33, 0.67].forEach(frac => {
+        const mx = ax + (bx - ax) * frac;
+        const my = ay + (by - ay) * frac;
+        const m0 = worldToScreen(mx, my, 0);
+        const m1 = worldToScreen(mx, my, height);
+        ctx.beginPath();
+        ctx.moveTo(m0.x, m0.y);
+        ctx.lineTo(m1.x, m1.y);
+        ctx.strokeStyle = 'rgba(100, 116, 139, 0.28)';
+        ctx.lineWidth = 0.85;
+        ctx.stroke();
+      });
+    }
+
+    function drawPlant(wx, wy) {
+      const base = worldToScreen(wx, wy, 0);
+      const r = 5.5 * camera.zoom;
+      ctx.beginPath();
+      ctx.ellipse(base.x, base.y, r * 0.85, r * 0.55, 0, 0, Math.PI * 2);
+      ctx.fillStyle = '#475569';
+      ctx.fill();
+
+      const leafOffsets = [
+        { dx: 0, dy: -r * 1.1, rad: r * 1.05, col: '#15803d' },
+        { dx: -r * 0.55, dy: -r * 0.75, rad: r * 0.8, col: '#16a34a' },
+        { dx: r * 0.55, dy: -r * 0.8, rad: r * 0.8, col: '#22c55e' }
+      ];
+      leafOffsets.forEach(l => {
+        ctx.beginPath();
+        ctx.arc(base.x + l.dx, base.y + l.dy, l.rad, 0, Math.PI * 2);
+        ctx.fillStyle = l.col;
+        ctx.fill();
+      });
+    }
+
+    function drawAgent(room, t, isFocused, isSelected) {
+      const { offsetX, offsetY, shirt, hair, action } = room.agent;
+      const bob = Math.sin(t * 3.2 + offsetX) * 0.08;
+      const sway = action === 'filming' || action === 'stretching' ? Math.sin(t * 2.1) * 0.16 : 0;
+
+      const wx = offsetX + sway;
+      const wy = offsetY;
+      const ground = worldToScreen(wx, wy, 0);
+      const z = camera.zoom;
+
+      // Glowing target floor ring if selected or active Focus Radar target
+      if (isSelected || isFocused) {
+        const pulse = 1 + Math.sin(t * 4) * 0.12;
+        const ringRx = 27 * z * pulse;
+        const ringRy = 15.5 * z * pulse;
+        ctx.beginPath();
+        ctx.ellipse(ground.x, ground.y, ringRx, ringRy, 0, 0, Math.PI * 2);
+        ctx.strokeStyle = isSelected ? room.accent : '#f59e0b';
+        ctx.lineWidth = 2.4 * z;
+        ctx.stroke();
+
+        ctx.beginPath();
+        ctx.ellipse(ground.x, ground.y, ringRx * 0.72, ringRy * 0.72, 0, 0, Math.PI * 2);
+        ctx.fillStyle = isSelected ? `${room.accent}28` : 'rgba(245, 158, 11, 0.20)';
+        ctx.fill();
+      }
+
+      // Ground shadow
+      ctx.beginPath();
+      ctx.ellipse(ground.x, ground.y, 7 * z, 4 * z, 0, 0, Math.PI * 2);
+      ctx.fillStyle = 'rgba(15, 23, 42, 0.22)';
+      ctx.fill();
+
+      // Torso
+      const torsoTop = worldToScreen(wx, wy, 1.35 + bob);
+      ctx.beginPath();
+      ctx.roundRect(ground.x - 5.5 * z, torsoTop.y, 11 * z, (ground.y - torsoTop.y) - 2 * z, 4 * z);
+      ctx.fillStyle = shirt;
+      ctx.fill();
+
+      // Head
+      const headPos = worldToScreen(wx, wy, 1.92 + bob);
+      ctx.beginPath();
+      ctx.arc(headPos.x, headPos.y, 5.2 * z, 0, Math.PI * 2);
+      ctx.fillStyle = '#fde68a';
+      ctx.fill();
+
+      // Hair
+      ctx.beginPath();
+      ctx.arc(headPos.x, headPos.y - 1.2 * z, 5.3 * z, Math.PI, Math.PI * 2);
+      ctx.fillStyle = hair;
+      ctx.fill();
+    }
+
+    function drawRoomFurniture(room) {
+      const cx = (room.x1 + room.x2) * 0.5;
+      const cy = (room.y1 + room.y2) * 0.5;
+
+      if (room.furniture === 'study_dual_monitors') {
+        drawIsoBox(cx - 2.3, cy - 1.5, cx + 2.3, cy - 0.2, 0, 0.85, {
+          top: '#f8fafc', left: '#cbd5e1', right: '#94a3b8', stroke: '#64748b'
+        });
+        drawIsoBox(cx - 1.6, cy - 1.1, cx - 0.2, cy - 0.8, 0.85, 1.65, {
+          top: '#1e293b', left: '#3b82f6', right: '#1d4ed8', stroke: '#0f172a'
+        });
+        drawIsoBox(cx + 0.2, cy - 1.1, cx + 1.6, cy - 0.8, 0.85, 1.65, {
+          top: '#1e293b', left: '#60a5fa', right: '#2563eb', stroke: '#0f172a'
+        });
+      } else if (room.furniture === 'conference_finance') {
+        drawIsoBox(cx - 2.8, cy - 1.4, cx + 2.8, cy + 0.4, 0, 0.82, {
+          top: '#f1f5f9', left: '#cbd5e1', right: '#94a3b8', stroke: '#64748b'
+        });
+        drawIsoBox(cx - 0.8, cy - 0.8, cx + 0.8, cy - 0.4, 0.82, 1.55, {
+          top: '#064e3b', left: '#10b981', right: '#047857', stroke: '#022c22'
+        });
+      } else if (room.furniture === 'command_hub') {
+        drawIsoBox(cx - 2.2, cy - 1.6, cx + 2.2, cy - 0.3, 0, 0.9, {
+          top: '#ede9fe', left: '#c4b5fd', right: '#a78bfa', stroke: '#7c3aed'
+        });
+        drawIsoBox(cx - 0.7, cy - 1.2, cx + 0.7, cy - 0.7, 0.9, 1.75, {
+          top: '#7c3aed', left: '#8b5cf6', right: '#6d28d9', stroke: '#4c1d95'
+        });
+      } else if (room.furniture === 'creator_studio') {
+        drawIsoBox(cx - 2.2, cy - 1.6, cx + 2.2, cy - 0.2, 0, 0.85, {
+          top: '#fffbeb', left: '#fde68a', right: '#fcd34d', stroke: '#d97706'
+        });
+        drawIsoBox(cx - 1.1, cy - 1.1, cx + 1.1, cy - 0.6, 0.85, 1.5, {
+          top: '#1e293b', left: '#f59e0b', right: '#b45309', stroke: '#0f172a'
+        });
+      } else if (room.furniture === 'tiktok_stage') {
+        drawIsoBox(cx - 2.0, cy - 1.4, cx + 1.6, cy - 0.1, 0, 0.82, {
+          top: '#fff1f2', left: '#fecdd3', right: '#fda4af', stroke: '#e11d48'
+        });
+        const tripodBase = worldToScreen(cx + 2.3, cy + 0.6, 0);
+        const tripodTop = worldToScreen(cx + 2.3, cy + 0.6, 2.2);
+        ctx.beginPath();
+        ctx.moveTo(tripodBase.x, tripodBase.y);
+        ctx.lineTo(tripodTop.x, tripodTop.y);
+        ctx.strokeStyle = '#1e293b';
+        ctx.lineWidth = 2.2 * camera.zoom;
+        ctx.stroke();
+
+        ctx.beginPath();
+        ctx.arc(tripodTop.x, tripodTop.y, 6 * camera.zoom, 0, Math.PI * 2);
+        ctx.strokeStyle = '#fb7185';
+        ctx.lineWidth = 2 * camera.zoom;
+        ctx.stroke();
+      } else if (room.furniture === 'wellness_lounge') {
+        drawIsoBox(cx - 2.4, cy - 1.2, cx + 2.4, cy + 1.0, 0, 0.12, {
+          top: '#99f6e4', left: '#5eead4', right: '#2dd4bf', stroke: '#0d9488'
+        });
+      }
+    }
+
+    function renderOffice(timestamp) {
+      const t = timestamp * 0.001;
+
+      camera.x += (camera.targetX - camera.x) * 0.14;
+      camera.y += (camera.targetY - camera.y) * 0.14;
+      camera.zoom += (camera.targetZoom - camera.zoom) * 0.14;
+
+      const bgGrad = ctx.createLinearGradient(0, 0, 0, canvasHeight);
+      bgGrad.addColorStop(0, '#edf2f9');
+      bgGrad.addColorStop(1, '#dce4f0');
+      ctx.fillStyle = bgGrad;
+      ctx.fillRect(0, 0, canvasWidth, canvasHeight);
+
+      // Architectural Grid Lines
+      ctx.strokeStyle = 'rgba(148, 163, 184, 0.18)';
+      ctx.lineWidth = 1;
+      for (let gx = -18; gx <= 18; gx += 2) {
+        const a = worldToScreen(gx, -15, 0);
+        const b = worldToScreen(gx, 15, 0);
+        ctx.beginPath();
+        ctx.moveTo(a.x, a.y);
+        ctx.lineTo(b.x, b.y);
+        ctx.stroke();
+      }
+      for (let gy = -15; gy <= 15; gy += 2) {
+        const a = worldToScreen(-18, gy, 0);
+        const b = worldToScreen(18, gy, 0);
+        ctx.beginPath();
+        ctx.moveTo(a.x, a.y);
+        ctx.lineTo(b.x, b.y);
+        ctx.stroke();
+      }
+
+      // Main Office Slab Foundation
+      drawIsoBox(-14.5, -11.5, 14.5, 11.5, -0.45, 0, {
+        top: '#f8fafc',
+        left: '#cbd5e1',
+        right: '#94a3b8',
+        stroke: '#94a3b8'
+      });
+
+      // Clean White Architectural Hallways
+      drawIsoBox(-14.2, -3.1, 14.2, -2.7, 0.005, 0.01, { top: '#ffffff' });
+      drawIsoBox(-14.2, 3.5, 14.2, 3.9, 0.005, 0.01, { top: '#ffffff' });
+      drawIsoBox(-5.3, -11.2, -4.7, 11.2, 0.005, 0.01, { top: '#ffffff' });
+      drawIsoBox(4.7, -11.2, 5.3, 11.2, 0.005, 0.01, { top: '#ffffff' });
+
+      const focusRec = computeFocusRecommendation();
+      screenRoomPolygons = [];
+
+      const sortedRooms = [...ROOM_DEFS].sort((a, b) => (a.x1 + a.y1) - (b.x1 + b.y1));
+
+      sortedRooms.forEach(room => {
+        const isSelected = state.selectedSector === room.id;
+        const isHovered = hoveredRoomId === room.id;
+        const isRecommended = focusRec.sectorId === room.id;
+
+        const p00 = worldToScreen(room.x1, room.y1, 0.02);
+        const p10 = worldToScreen(room.x2, room.y1, 0.02);
+        const p11 = worldToScreen(room.x2, room.y2, 0.02);
+        const p01 = worldToScreen(room.x1, room.y2, 0.02);
+
+        screenRoomPolygons.push({ id: room.id, pts: [p00, p10, p11, p01] });
+
+        ctx.beginPath();
+        ctx.moveTo(p00.x, p00.y);
+        ctx.lineTo(p10.x, p10.y);
+        ctx.lineTo(p11.x, p11.y);
+        ctx.lineTo(p01.x, p01.y);
+        ctx.closePath();
+        ctx.fillStyle = isSelected
+          ? `${room.accent}24`
+          : isHovered
+            ? `${room.accent}18`
+            : room.floorTint;
+        ctx.fill();
+
+        ctx.strokeStyle = isSelected ? room.accent : isRecommended ? '#f59e0b' : 'rgba(100, 116, 139, 0.45)';
+        ctx.lineWidth = isSelected || isRecommended ? 2.2 : 1.1;
+        ctx.stroke();
+
+        const wallH = room.id === 'home' ? 2.35 : 1.95;
+        drawGlassWall(room.x1, room.y1, room.x2, room.y1, wallH, room.wallColor);
+        drawGlassWall(room.x1, room.y1, room.x1, room.y2, wallH, room.wallColor);
+
+        drawRoomFurniture(room);
+        drawAgent(room, t, isRecommended, isSelected);
+
+        drawGlassWall(room.x1, room.y2, room.x2, room.y2, wallH * 0.85, 'rgba(255, 255, 255, 0.14)', 'rgba(100, 116, 139, 0.35)');
+        drawGlassWall(room.x2, room.y1, room.x2, room.y2, wallH * 0.85, 'rgba(255, 255, 255, 0.14)', 'rgba(100, 116, 139, 0.35)');
+      });
+
+      PLANTS.forEach(([px, py]) => drawPlant(px, py));
+
+      // Subtle Ambient Neural Threads from Home Base to all sectors + Active Priority Beam
+      const homeCenter = worldToScreen(0, 0.4, 1.9);
+      ROOM_DEFS.forEach(room => {
+        if (room.id === 'home') return;
+        const targetCenter = worldToScreen(room.agent.offsetX, room.agent.offsetY, 1.9);
+        const midX = (homeCenter.x + targetCenter.x) * 0.5;
+        const midY = Math.min(homeCenter.y, targetCenter.y) - 38 * camera.zoom;
+
+        const isPriority = focusRec.sectorId === room.id;
+
+        ctx.save();
+        ctx.beginPath();
+        ctx.moveTo(homeCenter.x, homeCenter.y);
+        ctx.quadraticCurveTo(midX, midY, targetCenter.x, targetCenter.y);
+        if (isPriority) {
+          ctx.strokeStyle = 'rgba(245, 158, 11, 0.85)';
+          ctx.lineWidth = 2.4 * camera.zoom;
+          ctx.setLineDash([6, 6]);
+          ctx.lineDashOffset = -t * 32;
+        } else {
+          ctx.strokeStyle = 'rgba(124, 58, 237, 0.16)';
+          ctx.lineWidth = 1.1 * camera.zoom;
+          ctx.setLineDash([3, 5]);
+        }
+        ctx.stroke();
+        ctx.restore();
+
+        if (isPriority) {
+          const u = (t * 0.65) % 1;
+          const inv = 1 - u;
+          const dotX = inv * inv * homeCenter.x + 2 * inv * u * midX + u * u * targetCenter.x;
+          const dotY = inv * inv * homeCenter.y + 2 * inv * u * midY + u * u * targetCenter.y;
+          ctx.beginPath();
+          ctx.arc(dotX, dotY, 4.2 * camera.zoom, 0, Math.PI * 2);
+          ctx.fillStyle = '#f59e0b';
+          ctx.fill();
+        }
+      });
+
+      // Floating Room Pill Labels + Agent Micro-Status Tag
+      screenPillRects = [];
+      ROOM_DEFS.forEach(room => {
+        const secData = state.sectors[room.id];
+        const cx = (room.x1 + room.x2) * 0.5;
+        const cy = (room.y1 + room.y2) * 0.5;
+        const anchor = worldToScreen(cx, cy, 2.8);
+
+        const isSelected = state.selectedSector === room.id;
+        const isRecommended = focusRec.sectorId === room.id;
+        const pendingCount = room.id === 'home'
+          ? state.inbox.length
+          : (secData.tasks || []).filter(tk => !tk.done).length;
+
+        const labelText = pendingCount > 0 ? `${secData.shortLabel} (${pendingCount})` : secData.shortLabel;
+
+        ctx.font = `700 ${Math.max(10, Math.round(11.5 * Math.min(1.15, Math.max(0.85, camera.zoom))))}px Inter, sans-serif`;
+        const textW = ctx.measureText(labelText).width;
+        const pillW = textW + 28;
+        const pillH = 24;
+        const px = anchor.x - pillW * 0.5;
+        const py = anchor.y - pillH * 0.5;
+
+        screenPillRects.push({ id: room.id, x: px, y: py, w: pillW, h: pillH });
+
+        ctx.save();
+        ctx.shadowColor = 'rgba(15, 23, 42, 0.14)';
+        ctx.shadowBlur = 8;
+        ctx.shadowOffsetY = 3;
+        ctx.beginPath();
+        ctx.roundRect(px, py, pillW, pillH, 999);
+        ctx.fillStyle = isSelected ? '#0f172a' : 'rgba(255, 255, 255, 0.96)';
+        ctx.fill();
+        ctx.restore();
+
+        ctx.beginPath();
+        ctx.roundRect(px, py, pillW, pillH, 999);
+        ctx.strokeStyle = isSelected ? room.accent : isRecommended ? '#f59e0b' : 'rgba(203, 213, 225, 0.95)';
+        ctx.lineWidth = isSelected || isRecommended ? 1.8 : 1;
+        ctx.stroke();
+
+        ctx.beginPath();
+        ctx.arc(px + 11, py + pillH * 0.5, 3.5, 0, Math.PI * 2);
+        ctx.fillStyle = isRecommended && !isSelected ? '#f59e0b' : room.accent;
+        ctx.fill();
+
+        ctx.fillStyle = isSelected ? '#ffffff' : '#0f172a';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(labelText, px + 19, py + pillH * 0.5 + 0.5);
+      });
+
+      requestAnimationFrame(renderOffice);
+    }
+
+    function pointInPolygon(px, py, poly) {
+      let inside = false;
+      for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+        const xi = poly[i].x, yi = poly[i].y;
+        const xj = poly[j].x, yj = poly[j].y;
+        const intersect = ((yi > py) !== (yj > py)) &&
+          (px < (xj - xi) * (py - yi) / ((yj - yi) || 0.00001) + xi);
+        if (intersect) inside = !inside;
+      }
+      return inside;
+    }
+
+    function hitTestSector(sx, sy) {
+      for (let i = screenPillRects.length - 1; i >= 0; i--) {
+        const r = screenPillRects[i];
+        if (sx >= r.x - 4 && sx <= r.x + r.w + 4 && sy >= r.y - 4 && sy <= r.y + r.h + 4) {
+          return r.id;
+        }
+      }
+      for (let i = screenRoomPolygons.length - 1; i >= 0; i--) {
+        if (pointInPolygon(sx, sy, screenRoomPolygons[i].pts)) {
+          return screenRoomPolygons[i].id;
+        }
+      }
+      return null;
+    }
+
+    // =========================================================================
+    // 5. MOUSE, TOUCH & KEYBOARD NAVIGATION
+    // =========================================================================
+    let isDragging = false;
+    let dragMoved = false;
+    let dragStartX = 0;
+    let dragStartY = 0;
+    let camStartX = 0;
+    let camStartY = 0;
+    let lastPinchDist = null;
+
+    canvas.addEventListener('mousedown', e => {
+      isDragging = true;
+      dragMoved = false;
+      dragStartX = e.clientX;
+      dragStartY = e.clientY;
+      camStartX = camera.targetX;
+      camStartY = camera.targetY;
+    });
+
+    window.addEventListener('mousemove', e => {
+      const rect = canvas.getBoundingClientRect();
+      const sx = e.clientX - rect.left;
+      const sy = e.clientY - rect.top;
+
+      if (isDragging) {
+        const dx = e.clientX - dragStartX;
+        const dy = e.clientY - dragStartY;
+        if (Math.hypot(dx, dy) > 5) dragMoved = true;
+        camera.targetX = camStartX + dx;
+        camera.targetY = camStartY + dy;
+      } else {
+        hoveredRoomId = hitTestSector(sx, sy);
+        canvas.style.cursor = hoveredRoomId ? 'pointer' : 'grab';
+      }
+    });
+
+    window.addEventListener('mouseup', e => {
+      if (!isDragging) return;
+      isDragging = false;
+      if (!dragMoved) {
+        const rect = canvas.getBoundingClientRect();
+        const hitId = hitTestSector(e.clientX - rect.left, e.clientY - rect.top);
+        if (hitId) selectSector(hitId);
+      }
+    });
+
+    canvas.addEventListener('wheel', e => {
+      e.preventDefault();
+      zoomCamera(e.deltaY < 0 ? 1.1 : 0.9);
+    }, { passive: false });
+
+    canvas.addEventListener('touchstart', e => {
+      if (e.touches.length === 1) {
+        isDragging = true;
+        dragMoved = false;
+        dragStartX = e.touches[0].clientX;
+        dragStartY = e.touches[0].clientY;
+        camStartX = camera.targetX;
+        camStartY = camera.targetY;
+        lastPinchDist = null;
+      } else if (e.touches.length === 2) {
+        isDragging = false;
+        lastPinchDist = Math.hypot(
+          e.touches[0].clientX - e.touches[1].clientX,
+          e.touches[0].clientY - e.touches[1].clientY
+        );
+      }
+    }, { passive: false });
+
+    canvas.addEventListener('touchmove', e => {
+      e.preventDefault();
+      if (e.touches.length === 1 && isDragging) {
+        const dx = e.touches[0].clientX - dragStartX;
+        const dy = e.touches[0].clientY - dragStartY;
+        if (Math.hypot(dx, dy) > 7) dragMoved = true;
+        camera.targetX = camStartX + dx;
+        camera.targetY = camStartY + dy;
+      } else if (e.touches.length === 2) {
+        const dist = Math.hypot(
+          e.touches[0].clientX - e.touches[1].clientX,
+          e.touches[0].clientY - e.touches[1].clientY
+        );
+        if (lastPinchDist) zoomCamera(dist / lastPinchDist);
+        lastPinchDist = dist;
+      }
+    }, { passive: false });
+
+    canvas.addEventListener('touchend', e => {
+      if (e.changedTouches.length === 1 && isDragging && !dragMoved) {
+        const rect = canvas.getBoundingClientRect();
+        const touch = e.changedTouches[0];
+        const hitId = hitTestSector(touch.clientX - rect.left, touch.clientY - rect.top);
+        if (hitId) selectSector(hitId);
+      }
+      if (e.touches.length === 0) {
+        isDragging = false;
+        lastPinchDist = null;
+      }
+    });
+
+    // Keyboard Shortcuts (Ignore when typing in inputs/textareas)
+    window.addEventListener('keydown', e => {
+      const tag = document.activeElement?.tagName;
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') {
+        if (e.key === 'Escape') document.activeElement.blur();
+        return;
+      }
+      if (e.key === 'n' || e.key === 'N' || e.key === '/') {
+        e.preventDefault();
+        openQuickCaptureModal();
+      } else if (e.key === 'Escape') {
+        closeQuickCaptureModal();
+        toggleBackupModal(false);
+        closeSectorDrawer();
+      } else if (e.key === 'ArrowUp') {
+        nudgeCamera(0, 80);
+      } else if (e.key === 'ArrowDown') {
+        nudgeCamera(0, -80);
+      } else if (e.key === 'ArrowLeft') {
+        nudgeCamera(90, 0);
+      } else if (e.key === 'ArrowRight') {
+        nudgeCamera(-90, 0);
+      }
+    });
+
+    // =========================================================================
+    // 6. SECTOR PILLS & DRAWER RENDERERS
+    // =========================================================================
+    function renderTopPills() {
+      const bar = document.getElementById('sector-pills-bar');
+      const pills = [
+        { id: null, label: 'All Sectors' },
+        { id: 'home', label: 'Home Base' },
+        { id: 'academics', label: 'Academics' },
+        { id: 'career', label: 'Income & Career' },
+        { id: 'creator', label: 'Creator Studio' },
+        { id: 'tiktok', label: 'TikTok Shop' },
+        { id: 'health', label: 'Health' }
+      ];
+
+      bar.innerHTML = pills.map(p => {
+        const active = state.selectedSector === p.id;
+        return `
+          <button onclick="selectSector(${p.id ? `'${p.id}'` : 'null'})" class="px-3.5 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap transition cursor-pointer ${
+            active
+              ? 'bg-violet-600 text-white shadow-xs shadow-violet-600/25'
+              : 'bg-slate-100 hover:bg-slate-200 text-slate-600'
+          }">
+            ${p.label}
+          </button>
+        `;
+      }).join('');
+    }
+
+    function selectSector(sectorId) {
+      state.selectedSector = sectorId;
+      saveState();
+      renderTopPills();
+
+      if (!sectorId) {
+        closeSectorDrawer(false);
+        fitCameraToOffice(true);
+        return;
+      }
+
+      focusCameraOnRoom(sectorId);
+      openSectorDrawer(sectorId);
+    }
+
+    function focusRecommendedSector() {
+      const rec = computeFocusRecommendation();
+      selectSector(rec.sectorId);
+    }
+
+    function openSectorDrawer(sectorId) {
+      const drawer = document.getElementById('sector-drawer');
+      const camControls = document.getElementById('camera-controls');
+      const sec = state.sectors[sectorId];
+      if (!sec) return;
+
+      document.getElementById('drawer-dot').style.backgroundColor = sec.accentHex;
+      const badgeEl = document.getElementById('drawer-status-badge');
+      badgeEl.className = `px-2 py-0.5 rounded-md text-[10px] font-mono font-bold uppercase tracking-wider ${sec.badgeBg}`;
+
+      const rec = computeFocusRecommendation();
+      badgeEl.textContent = sectorId === 'home'
+        ? 'COMMAND HUB'
+        : rec.sectorId === sectorId
+          ? '★ FOCUS HERE NOW'
+          : 'ACTIVE SECTOR';
+
+      document.getElementById('drawer-agent-role').textContent = sec.agentRole;
+      document.getElementById('drawer-title').textContent = sec.name;
+      document.getElementById('drawer-subtitle').textContent = sec.subtitle;
+
+      const body = document.getElementById('drawer-body');
+      if (sectorId === 'home') {
+        body.innerHTML = buildHomeBaseHTML(rec);
+        updateTimerUI();
+      } else {
+        body.innerHTML = buildStandardSectorHTML(sec);
+      }
+
+      drawer.classList.remove('translate-y-full', 'md:translate-x-[115%]');
+      drawer.classList.add('translate-y-0', 'md:translate-x-0');
+
+      if (window.innerWidth >= 768) {
+        camControls.style.right = '475px';
+      }
+    }
+
+    function closeSectorDrawer(resetSelection = true) {
+      const drawer = document.getElementById('sector-drawer');
+      const camControls = document.getElementById('camera-controls');
+      drawer.classList.add('translate-y-full', 'md:translate-x-[115%]');
+      drawer.classList.remove('translate-y-0', 'md:translate-x-0');
+      camControls.style.right = '';
+
+      if (resetSelection) {
+        state.selectedSector = null;
+        saveState();
+        renderTopPills();
+      }
+    }
+
+    function buildHomeBaseHTML(rec) {
+      const isWork = state.dayMode === 'workday';
+      const opt = state.oneProductiveTask;
+      const curBlock = getCurrentScheduleBlock();
+
+      const inboxHTML = state.inbox.length === 0
+        ? `<div class="text-xs text-slate-400 italic bg-slate-50 border border-dashed border-slate-200 rounded-xl p-3 text-center">Inbox zero! Clean mind, clear execution.</div>`
+        : state.inbox.map(item => `
+            <div class="bg-slate-50 border border-slate-200 rounded-xl p-3 space-y-2">
+              <div class="text-xs font-semibold text-slate-800">${escapeHTML(item.text)}</div>
+              <div class="flex flex-wrap items-center gap-1.5">
+                <button onclick="triageInboxItem('${item.id}', 'do')" class="px-2 py-1 rounded-lg bg-emerald-100 hover:bg-emerald-200 text-emerald-800 text-[10px] font-bold cursor-pointer">⚡ Do (&lt;2m)</button>
+                <button onclick="triageInboxItem('${item.id}', 'route')" class="px-2 py-1 rounded-lg bg-violet-100 hover:bg-violet-200 text-violet-800 text-[10px] font-bold cursor-pointer">→ Send to ${state.sectors[item.suggestedSector]?.shortLabel || 'Sector'}</button>
+                <button onclick="triageInboxItem('${item.id}', 'delete')" class="ml-auto px-2 py-1 rounded-lg bg-slate-200 hover:bg-rose-100 text-slate-600 hover:text-rose-700 text-[10px] font-bold cursor-pointer">✕</button>
+              </div>
+            </div>
+          `).join('');
+
+      return `
+        <!-- 1. Chief Productivity Officer Focus Radar -->
+        <div class="bg-gradient-to-br from-slate-900 to-indigo-950 text-white rounded-2xl p-4 shadow-md space-y-2.5">
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-[10px] font-mono font-bold uppercase tracking-wider text-amber-400 flex items-center gap-1.5">
+              <span class="w-2 h-2 rounded-full bg-amber-400 animate-ping"></span>
+              Smart Focus Radar
+            </span>
+            <button onclick="selectSector('${rec.sectorId}')" class="px-2.5 py-1 rounded-lg bg-amber-400 hover:bg-amber-300 text-slate-950 text-[11px] font-extrabold transition cursor-pointer shrink-0">
+              Open Room →
+            </button>
+          </div>
+          <h3 class="text-sm sm:text-base font-extrabold leading-snug">${escapeHTML(rec.headline)}</h3>
+          <p class="text-xs text-slate-300 leading-relaxed">${escapeHTML(rec.reason)}</p>
+          <div class="bg-white/10 rounded-xl px-3 py-2 text-xs font-medium text-amber-200">
+            <strong>Next Move:</strong> ${escapeHTML(rec.nextAction)}
+          </div>
+        </div>
+
+        <!-- 2. Built-In Focus Sprint Timer -->
+        <div class="bg-slate-50 border border-slate-200 rounded-2xl p-4 space-y-3">
+          <div class="flex items-center justify-between">
+            <div>
+              <div class="text-xs font-extrabold text-slate-900">Focus Sprint Timer</div>
+              <div class="text-[11px] text-slate-500">Sprints completed: <strong class="text-violet-700">${state.sprintsCompleted || 0}</strong></div>
+            </div>
+            <div id="sprint-clock-display" class="text-2xl font-mono font-black text-slate-900 tracking-tight">${formatSeconds(timer.remainingSec)}</div>
+          </div>
+
+          <div class="grid grid-cols-4 gap-1.5">
+            ${[25, 45, 60, 90].map(m => `
+              <button onclick="setSprintMinutes(${m})" class="py-1.5 rounded-lg bg-white hover:bg-violet-50 border border-slate-200 text-xs font-mono font-bold text-slate-700 cursor-pointer">${m}m</button>
+            `).join('')}
+          </div>
+
+          <div class="flex items-center gap-2">
+            <button id="sprint-toggle-btn" onclick="toggleSprintTimer()" class="flex-1 py-2.5 rounded-xl bg-violet-600 hover:bg-violet-700 text-white font-extrabold text-xs shadow-xs transition cursor-pointer">
+              Start Focus Sprint
+            </button>
+            <button onclick="resetSprintTimer()" class="px-3.5 py-2.5 rounded-xl bg-slate-200 hover:bg-slate-300 text-slate-700 font-bold text-xs transition cursor-pointer">
+              Reset
+            </button>
+          </div>
+        </div>
+
+        <!-- 3. Today's One Productive Task & Earn the Rift Gate -->
+        <div class="border border-slate-200 rounded-2xl p-4 space-y-3">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-extrabold text-slate-900 uppercase tracking-wide">Today's "One Productive Task"</span>
+            <span class="px-2 py-0.5 rounded-full text-[10px] font-bold ${opt.completed ? 'bg-emerald-100 text-emerald-700' : 'bg-amber-100 text-amber-700'}">
+              ${opt.completed ? '🔓 Rift Unlocked' : '🔒 Rift Locked'}
+            </span>
+          </div>
+          <input type="text" value="${escapeHTML(opt.text)}" oninput="updateOneProductiveTaskText(this.value)" class="w-full bg-slate-50 border border-slate-300 focus:border-violet-600 rounded-xl px-3 py-2 text-xs font-semibold text-slate-900 focus:outline-none" />
+          <button onclick="toggleOneProductiveTaskDone()" class="w-full py-2.5 rounded-xl font-bold text-xs transition cursor-pointer ${
+            opt.completed
+              ? 'bg-emerald-100 text-emerald-800 border border-emerald-300'
+              : 'bg-slate-900 hover:bg-slate-800 text-white shadow-xs'
+          }">
+            ${opt.completed ? '✓ Completed — Guilt-Free League / Roblox Unlocked!' : 'Mark Complete to Unlock the Rift'}
+          </button>
+        </div>
+
+        <!-- 4. Schedule Mode & Active Energy Window -->
+        <div class="bg-slate-50 border border-slate-200 rounded-2xl p-3.5 space-y-2.5">
+          <div class="flex items-center justify-between gap-2">
+            <div>
+              <div class="text-xs font-bold text-slate-800">Schedule Mode</div>
+              <div class="text-[11px] text-slate-500">${isWork ? 'Walmart Shift (90m evening cap)' : 'Campus / Off Day (9:30 AM peak)'}</div>
+            </div>
+            <div class="inline-flex rounded-xl bg-slate-200/80 p-1">
+              <button onclick="setDayMode('workday')" class="px-2.5 py-1 rounded-lg text-[11px] font-bold transition cursor-pointer ${isWork ? 'bg-white text-slate-900 shadow-2xs' : 'text-slate-600'}">Shift Day</button>
+              <button onclick="setDayMode('offday')" class="px-2.5 py-1 rounded-lg text-[11px] font-bold transition cursor-pointer ${!isWork ? 'bg-white text-slate-900 shadow-2xs' : 'text-slate-600'}">Off Day</button>
+            </div>
+          </div>
+          <div class="bg-white border border-slate-200/80 rounded-xl px-3 py-2 text-xs">
+            <span class="font-mono font-bold text-violet-600 text-[10px] block">${curBlock.time}</span>
+            <span class="font-bold text-slate-800">${curBlock.title}</span>
+          </div>
+        </div>
+
+        <!-- 5. Triage Inbox -->
+        <div class="space-y-2.5">
+          <div class="flex items-center justify-between">
+            <h4 class="text-xs font-extrabold uppercase tracking-wider text-slate-700">Triage Inbox (${state.inbox.length})</h4>
+            <button onclick="openQuickCaptureModal()" class="text-xs font-bold text-violet-600 hover:underline cursor-pointer">+ Quick Dump</button>
+          </div>
+          <div class="space-y-2">${inboxHTML}</div>
+        </div>
+
+        <!-- 6. Sunday Weekly 3-Question Accountability Log -->
+        <div class="border-t border-slate-200 pt-4 space-y-2.5">
+          <h4 class="text-xs font-extrabold uppercase tracking-wider text-slate-700">Weekly 3-Question Accountability Log</h4>
+          <div>
+            <label class="block text-[11px] font-bold text-emerald-700 mb-1">1. What worked?</label>
+            <input type="text" value="${escapeHTML(state.weeklyReview.worked)}" oninput="updateWeeklyField('worked', this.value)" class="w-full bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-1.5 text-xs text-slate-800" />
+          </div>
+          <div>
+            <label class="block text-[11px] font-bold text-amber-700 mb-1">2. What slipped?</label>
+            <input type="text" value="${escapeHTML(state.weeklyReview.slipped)}" oninput="updateWeeklyField('slipped', this.value)" class="w-full bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-1.5 text-xs text-slate-800" />
+          </div>
+          <div>
+            <label class="block text-[11px] font-bold text-violet-700 mb-1">3. What's the ONE thing for next week?</label>
+            <input type="text" value="${escapeHTML(state.weeklyReview.oneThing)}" oninput="updateWeeklyField('oneThing', this.value)" class="w-full bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-1.5 text-xs text-slate-800" />
+          </div>
+        </div>
+      `;
+    }
+
+    function buildStandardSectorHTML(sec) {
+      const tasks = sec.tasks || [];
+      const tasksHTML = tasks.length === 0
+        ? `<div class="text-xs text-slate-400 italic bg-slate-50 border border-dashed border-slate-200 rounded-xl p-3 text-center">No active tasks in ${sec.name}. Add one below!</div>`
+        : tasks.map(t => `
+            <div class="group flex items-start gap-2.5 p-3 rounded-xl border transition ${t.done ? 'bg-slate-50/70 border-slate-200/70 opacity-65' : 'bg-white border-slate-200 shadow-2xs'}">
+              <input type="checkbox" ${t.done ? 'checked' : ''} onchange="toggleSectorTask('${sec.id}', '${t.id}')" class="mt-0.5 w-4 h-4 accent-violet-600 rounded cursor-pointer shrink-0" />
+              <div class="flex-1 min-w-0">
+                <div class="text-xs font-semibold leading-snug ${t.done ? 'line-through text-slate-400' : 'text-slate-800'}">${escapeHTML(t.text)}</div>
+                <div class="flex items-center gap-2.5 mt-1.5">
+                  <button onclick="promoteTaskToToday('${sec.id}', '${t.id}')" class="text-[10px] font-bold text-violet-600 hover:text-violet-800 cursor-pointer">★ Lock as Today's #1</button>
+                  <button onclick="toggleTaskUrgent('${sec.id}', '${t.id}')" class="text-[10px] font-bold ${t.urgent ? 'text-amber-600' : 'text-slate-400 hover:text-amber-600'} cursor-pointer">${t.urgent ? '🔥 Priority' : 'Flag Priority'}</button>
+                </div>
+              </div>
+              <button onclick="deleteSectorTask('${sec.id}', '${t.id}')" class="text-slate-400 hover:text-rose-600 text-xs font-bold px-1 cursor-pointer" title="Delete">✕</button>
+            </div>
+          `).join('');
+
+      // Sector-specific interactive widgets
+      let customWidgetHTML = '';
+
+      if (sec.id === 'academics') {
+        customWidgetHTML = `
+          <div class="grid grid-cols-2 gap-2.5">
+            <div class="bg-blue-50/80 border border-blue-200/80 rounded-xl p-3">
+              <div class="text-[10px] font-mono font-bold text-blue-600 uppercase">GPA Lock Target</div>
+              <div class="text-lg font-black text-slate-900 mt-0.5">${escapeHTML(state.metrics.gpaTarget)}</div>
+              <div class="text-[11px] text-slate-500">Madison College</div>
+            </div>
+            <div class="bg-indigo-50/80 border border-indigo-200/80 rounded-xl p-3">
+              <div class="text-[10px] font-mono font-bold text-indigo-600 uppercase">Transfer Track</div>
+              <div class="text-sm font-black text-slate-900 mt-1">${escapeHTML(state.metrics.transferYear)}</div>
+              <div class="text-[11px] text-slate-500">Business / Econ</div>
+            </div>
+          </div>
+        `;
+      } else if (sec.id === 'career') {
+        customWidgetHTML = `
+          <div class="bg-emerald-50/70 border border-emerald-200/80 rounded-xl p-3.5 space-y-2.5">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-extrabold text-emerald-900">Walmart 40h Week Tracker</span>
+              <span class="text-xs font-mono font-bold text-emerald-700">${state.metrics.shiftHoursLogged} / 40 hrs</span>
+            </div>
+            <div class="w-full h-2 rounded-full bg-emerald-200/70 overflow-hidden">
+              <div class="h-full bg-emerald-600 rounded-full transition-all" style="width: ${Math.min(100, (state.metrics.shiftHoursLogged / 40) * 100)}%"></div>
+            </div>
+            <div class="flex items-center justify-between pt-1">
+              <span class="text-[11px] text-slate-600">Log completed shift:</span>
+              <div class="flex gap-1.5">
+                <button onclick="adjustShiftHours(8)" class="px-2.5 py-1 rounded-lg bg-emerald-600 text-white text-[10px] font-bold cursor-pointer">+8h Shift</button>
+                <button onclick="adjustShiftHours(-state.metrics.shiftHoursLogged)" class="px-2 py-1 rounded-lg bg-white border border-slate-200 text-slate-600 text-[10px] font-semibold cursor-pointer">Reset</button>
+              </div>
+            </div>
+          </div>
+        `;
+      } else if (sec.id === 'tiktok') {
+        const cc = sec.complianceChecks || {};
+        customWidgetHTML = `
+          <div class="bg-rose-50/75 border border-rose-200/90 rounded-xl p-3.5 space-y-2">
+            <div class="text-xs font-extrabold text-rose-900">🛡️ TikTok Shop Compliance Pre-Flight</div>
+            <p class="text-[11px] text-rose-700">Verify before posting to Eliceo & Co. / dealsbyeliceo:</p>
+            <div class="grid grid-cols-1 gap-1.5 pt-1 text-xs">
+              <label class="flex items-center gap-2 cursor-pointer">
+                <input type="checkbox" ${cc.realFootage ? 'checked' : ''} onchange="toggleTikTokCompliance('realFootage')" class="accent-rose-600 rounded" />
+                <span class="font-medium text-slate-800">100% real physical product footage (Zero AI visuals)</span>
+              </label>
+              <label class="flex items-center gap-2 cursor-pointer">
+                <input type="checkbox" ${cc.vertical916 ? 'checked' : ''} onchange="toggleTikTokCompliance('vertical916')" class="accent-rose-600 rounded" />
+                <span class="font-medium text-slate-800">9:16 vertical framing + clean natural lighting</span>
+              </label>
+              <label class="flex items-center gap-2 cursor-pointer">
+                <input type="checkbox" ${cc.tenSecHook ? 'checked' : ''} onchange="toggleTikTokCompliance('tenSecHook')" class="accent-rose-600 rounded" />
+                <span class="font-medium text-slate-800">10-second B-roll cut with clear visual hook</span>
+              </label>
+            </div>
+          </div>
+        `;
+      } else if (sec.id === 'creator') {
+        const vault = sec.contentVault || [];
+        customWidgetHTML = `
+          <div class="bg-amber-50/75 border border-amber-200/90 rounded-xl p-3.5 space-y-2">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-extrabold text-amber-950">💡 Parked Content Vault</span>
+              <span class="text-[10px] font-mono text-amber-700">${vault.length} ideas</span>
+            </div>
+            <form onsubmit="addVaultIdea(event)" class="flex gap-1.5">
+              <input type="text" id="vault-idea-input" required placeholder="Park elilceo or ELUSIVE BLOCKS idea..." class="flex-1 bg-white border border-amber-200 rounded-lg px-2.5 py-1.5 text-xs text-slate-800 focus:outline-none" />
+              <button type="submit" class="px-2.5 py-1.5 rounded-lg bg-amber-600 text-white text-[11px] font-bold cursor-pointer">Park</button>
+            </form>
+            <div class="space-y-1.5 pt-1">
+              ${vault.map((idea, idx) => `
+                <div class="flex items-center justify-between gap-2 bg-white/90 border border-amber-200/70 rounded-lg px-2.5 py-1.5 text-[11px] text-slate-700">
+                  <span class="truncate">${escapeHTML(idea)}</span>
+                  <button onclick="promoteVaultIdea(${idx})" class="text-[10px] font-bold text-amber-700 hover:underline shrink-0 cursor-pointer">Move to Tasks ↑</button>
+                </div>
+              `).join('')}
+            </div>
+          </div>
+        `;
+      } else if (sec.id === 'health') {
+        customWidgetHTML = `
+          <div class="bg-teal-50/80 border border-teal-200/90 rounded-xl p-3.5 space-y-2.5">
+            <div class="flex items-center justify-between">
+              <div>
+                <div class="text-[10px] font-mono font-bold uppercase text-teal-700">Fat Loss Momentum</div>
+                <div class="text-base font-black text-slate-900">278 → ${state.metrics.weightCurrent} lbs</div>
+              </div>
+              <div class="flex items-center gap-1">
+                <button onclick="adjustWeight(-1)" class="px-2.5 py-1 rounded-lg bg-teal-600 text-white text-xs font-bold cursor-pointer">-1 lb</button>
+                <button onclick="adjustWeight(1)" class="px-2 py-1 rounded-lg bg-white border border-slate-200 text-slate-600 text-xs font-bold cursor-pointer">+1</button>
+              </div>
+            </div>
+            <div class="grid grid-cols-2 gap-2 pt-1">
+              <button onclick="toggleHealthMetric('lunchPackedToday')" class="py-2 px-2.5 rounded-lg border text-xs font-bold text-left cursor-pointer ${state.metrics.lunchPackedToday ? 'bg-teal-600 text-white border-teal-600' : 'bg-white text-slate-700 border-slate-200'}">
+                ${state.metrics.lunchPackedToday ? '✓ Lunch Packed' : '○ Pack Lunch'}
+              </button>
+              <button onclick="toggleHealthMetric('waterLitreToday')" class="py-2 px-2.5 rounded-lg border text-xs font-bold text-left cursor-pointer ${state.metrics.waterLitreToday ? 'bg-teal-600 text-white border-teal-600' : 'bg-white text-slate-700 border-slate-200'}">
+                ${state.metrics.waterLitreToday ? '✓ 1L Water Bottle' : '○ 1L Water'}
+              </button>
+            </div>
+          </div>
+        `;
+      }
+
+      return `
+        <!-- 90-Day Goal & Weekly Priority -->
+        <div class="bg-slate-50 border border-slate-200/90 rounded-2xl p-3.5 space-y-2.5">
+          <div>
+            <div class="text-[10px] font-mono font-bold uppercase tracking-wider text-slate-400">90-Day Q1 2027 Target</div>
+            <p class="text-xs font-semibold text-slate-800 mt-0.5 leading-relaxed">${escapeHTML(sec.goal90)}</p>
+          </div>
+          <div class="pt-2 border-t border-slate-200/80">
+            <div class="text-[10px] font-mono font-bold uppercase tracking-wider text-violet-600">Weekly Priority</div>
+            <p class="text-xs font-medium text-slate-700 mt-0.5">${escapeHTML(sec.weeklyPriority)}</p>
+          </div>
+        </div>
+
+        ${customWidgetHTML}
+
+        <!-- Actionable Sector Deliverables -->
+        <div class="space-y-2.5">
+          <div class="flex items-center justify-between">
+            <h4 class="text-xs font-extrabold uppercase tracking-wider text-slate-700">Sector Deliverables (${tasks.filter(t => !t.done).length} Open)</h4>
+          </div>
+
+          <form onsubmit="addSectorTask(event, '${sec.id}')" class="flex gap-1.5">
+            <input type="text" id="new-task-${sec.id}" required placeholder="Add specific deliverable..." class="flex-1 bg-slate-50 border border-slate-300 focus:border-violet-600 rounded-xl px-3 py-2 text-xs font-medium text-slate-900 focus:outline-none" />
+            <button type="submit" class="px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold transition cursor-pointer">+ Add</button>
+          </form>
+
+          <div class="space-y-2">${tasksHTML}</div>
+        </div>
+
+        <!-- Sector Rules & Scratchpad -->
+        <div class="space-y-1.5">
+          <label class="block text-xs font-extrabold uppercase tracking-wider text-slate-700">Sector Rules & Scratchpad</label>
+          <textarea rows="3" oninput="updateSectorNotes('${sec.id}', this.value)" class="w-full bg-amber-50/50 border border-amber-200/80 focus:border-amber-400 rounded-xl p-3 text-xs text-slate-800 leading-relaxed focus:outline-none">${escapeHTML(sec.notes || '')}</textarea>
+        </div>
+      `;
+    }
+
+    // =========================================================================
+    // 7. STATE MUTATIONS & ACTIONS
+    // =========================================================================
+    function toggleDayModeQuick() {
+      setDayMode(state.dayMode === 'workday' ? 'offday' : 'workday');
+    }
+
+    function setDayMode(mode) {
+      state.dayMode = mode;
+      saveState();
+      updateHeaderBadges();
+      if (state.selectedSector) openSectorDrawer(state.selectedSector);
+      showToast(`Switched to ${mode === 'workday' ? 'Walmart Shift Day' : 'Off / Campus Day'}`);
+    }
+
+    function updateOneProductiveTaskText(val) {
+      state.oneProductiveTask.text = val;
+      saveState();
+    }
+
+    function toggleOneProductiveTaskDone() {
+      state.oneProductiveTask.completed = !state.oneProductiveTask.completed;
+      state.riftUnlocked = state.oneProductiveTask.completed;
+      if (state.oneProductiveTask.completed) playCompletionChime();
+      saveState();
+      updateHeaderBadges();
+      if (state.selectedSector) openSectorDrawer(state.selectedSector);
+      showToast(state.oneProductiveTask.completed ? 'Crushed! Earn the Rift is UNLOCKED.' : 'Marked incomplete.');
+    }
+
+    function addSectorTask(e, sectorId) {
+      e.preventDefault();
+      const input = document.getElementById(`new-task-${sectorId}`);
+      const text = input.value.trim();
+      if (!text) return;
+      state.sectors[sectorId].tasks.unshift({
+        id: 'tk-' + Date.now(),
+        text,
+        done: false,
+        urgent: false
+      });
+      input.value = '';
+      saveState();
+      updateHeaderBadges();
+      openSectorDrawer(sectorId);
+      showToast('Added to ' + state.sectors[sectorId].shortLabel);
+    }
+
+    function toggleSectorTask(sectorId, taskId) {
+      const task = state.sectors[sectorId].tasks.find(t => t.id === taskId);
+      if (task) {
+        task.done = !task.done;
+        if (task.done) playCompletionChime();
+      }
+      saveState();
+      updateHeaderBadges();
+      openSectorDrawer(sectorId);
+    }
+
+    function toggleTaskUrgent(sectorId, taskId) {
+      const task = state.sectors[sectorId].tasks.find(t => t.id === taskId);
+      if (task) task.urgent = !task.urgent;
+      saveState();
+      updateHeaderBadges();
+      openSectorDrawer(sectorId);
+    }
+
+    function deleteSectorTask(sectorId, taskId) {
+      const idx = state.sectors[sectorId].tasks.findIndex(t => t.id === taskId);
+      if (idx === -1) return;
+      const [removed] = state.sectors[sectorId].tasks.splice(idx, 1);
+      lastDeletedBackup = { type: 'sectorTask', sectorId, item: removed };
+      saveState();
+      updateHeaderBadges();
+      openSectorDrawer(sectorId);
+      showToast('Deliverable deleted', true);
+    }
+
+    function undoLastDelete() {
+      if (!lastDeletedBackup) return;
+      if (lastDeletedBackup.type === 'sectorTask') {
+        state.sectors[lastDeletedBackup.sectorId].tasks.unshift(lastDeletedBackup.item);
+        saveState();
+        updateHeaderBadges();
+        if (state.selectedSector === lastDeletedBackup.sectorId) {
+          openSectorDrawer(lastDeletedBackup.sectorId);
+        }
+      }
+      lastDeletedBackup = null;
+      showToast('Restored!');
+    }
+
+    function promoteTaskToToday(sectorId, taskId) {
+      const task = state.sectors[sectorId].tasks.find(t => t.id === taskId);
+      if (!task) return;
+      state.oneProductiveTask = {
+        sectorId,
+        text: task.text,
+        completed: false
+      };
+      state.riftUnlocked = false;
+      saveState();
+      updateHeaderBadges();
+      showToast('Locked in as Today’s #1 Productive Task!');
+    }
+
+    function updateSectorNotes(sectorId, val) {
+      state.sectors[sectorId].notes = val;
+      saveState();
+    }
+
+    function updateWeeklyField(field, val) {
+      state.weeklyReview[field] = val;
+      saveState();
+    }
+
+    function adjustShiftHours(delta) {
+      state.metrics.shiftHoursLogged = Math.max(0, Math.min(60, (state.metrics.shiftHoursLogged || 0) + delta));
+      saveState();
+      openSectorDrawer('career');
+    }
+
+    function toggleTikTokCompliance(key) {
+      state.sectors.tiktok.complianceChecks[key] = !state.sectors.tiktok.complianceChecks[key];
+      saveState();
+    }
+
+    function addVaultIdea(e) {
+      e.preventDefault();
+      const input = document.getElementById('vault-idea-input');
+      const val = input.value.trim();
+      if (!val) return;
+      state.sectors.creator.contentVault.unshift(val);
+      input.value = '';
+      saveState();
+      openSectorDrawer('creator');
+      showToast('Parked in Content Vault!');
+    }
+
+    function promoteVaultIdea(idx) {
+      const [idea] = state.sectors.creator.contentVault.splice(idx, 1);
+      if (!idea) return;
+      state.sectors.creator.tasks.unshift({
+        id: 'tk-' + Date.now(),
+        text: idea,
+        done: false,
+        urgent: false
+      });
+      saveState();
+      updateHeaderBadges();
+      openSectorDrawer('creator');
+      showToast('Moved to Creator Tasks!');
+    }
+
+    function adjustWeight(delta) {
+      state.metrics.weightCurrent = Math.max(150, (state.metrics.weightCurrent || 264) + delta);
+      saveState();
+      openSectorDrawer('health');
+    }
+
+    function toggleHealthMetric(key) {
+      state.metrics[key] = !state.metrics[key];
+      saveState();
+      openSectorDrawer('health');
+    }
+
+    function triageInboxItem(itemId, action) {
+      const item = state.inbox.find(i => i.id === itemId);
+      if (!item) return;
+
+      if (action === 'route') {
+        const target = item.suggestedSector || 'academics';
+        state.sectors[target].tasks.unshift({
+          id: 'tk-' + Date.now(),
+          text: item.text,
+          done: false,
+          urgent: !!item.urgent
+        });
+        showToast(`Routed to ${state.sectors[target].shortLabel}!`);
+      } else if (action === 'do') {
+        playCompletionChime();
+        showToast('Completed (<2 min) & cleared!');
+      }
+
+      state.inbox = state.inbox.filter(i => i.id !== itemId);
+      saveState();
+      updateHeaderBadges();
+      if (state.selectedSector === 'home') openSectorDrawer('home');
+    }
+
+    // Quick Capture Modal
+    function openQuickCaptureModal() {
+      document.getElementById('capture-modal').classList.remove('hidden');
+      setTimeout(() => document.getElementById('modal-capture-text').focus(), 40);
+    }
+
+    function closeQuickCaptureModal() {
+      document.getElementById('capture-modal').classList.add('hidden');
+    }
+
+    function submitQuickCapture(e) {
+      e.preventDefault();
+      const text = document.getElementById('modal-capture-text').value.trim();
+      const dest = document.getElementById('modal-capture-sector').value;
+      const urgent = document.getElementById('modal-capture-urgent').value === 'true';
+      if (!text) return;
+
+      if (dest === 'inbox') {
+        state.inbox.unshift({
+          id: 'inb-' + Date.now(),
+          text,
+          urgent,
+          suggestedSector: 'academics'
+        });
+        showToast('Captured to Home Base Inbox!');
+      } else {
+        state.sectors[dest].tasks.unshift({
+          id: 'tk-' + Date.now(),
+          text,
+          done: false,
+          urgent
+        });
+        showToast(`Added directly to ${state.sectors[dest].shortLabel}!`);
+      }
+
+      document.getElementById('modal-capture-text').value = '';
+      saveState();
+      updateHeaderBadges();
+      closeQuickCaptureModal();
+      if (state.selectedSector) openSectorDrawer(state.selectedSector);
+    }
+
+    // =========================================================================
+    // 8. CROSS-DEVICE SYNC (MAGIC URL HASH + JSON BACKUP)
+    // =========================================================================
+    function toggleBackupModal(show) {
+      const modal = document.getElementById('backup-modal');
+      if (show) {
+        modal.classList.remove('hidden');
+        document.getElementById('import-json-area').value = JSON.stringify(state, null, 2);
+      } else {
+        modal.classList.add('hidden');
+      }
+    }
+
+    function copyMagicSyncURL() {
+      try {
+        const compactState = { ...state, selectedSector: null };
+        const encoded = btoa(unescape(encodeURIComponent(JSON.stringify(compactState))));
+        const baseUrl = window.location.href.split('#')[0];
+        const magicUrl = `${baseUrl}#sync=${encoded}`;
+
+        const temp = document.createElement('textarea');
+        temp.value = magicUrl;
+        document.body.appendChild(temp);
+        temp.select();
+        document.execCommand('copy');
+        temp.remove();
+
+        showToast('Magic Sync Link copied! AirDrop or iMessage it to your iPhone.');
+      } catch (e) {
+        showToast('Could not generate link — use JSON copy instead.');
+      }
+    }
+
+    function exportJSONFile() {
+      const dataStr = 'data:text/json;charset=utf-8,' + encodeURIComponent(JSON.stringify(state, null, 2));
+      const a = document.createElement('a');
+      a.href = dataStr;
+      a.download = `eliceo-hq-backup-${new Date().toISOString().slice(0, 10)}.json`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      showToast('Backup JSON downloaded!');
+    }
+
+    function copyJSONToClipboard() {
+      const area = document.getElementById('import-json-area');
+      area.value = JSON.stringify(state);
+      area.select();
+      document.execCommand('copy');
+      showToast('JSON copied to clipboard!');
+    }
+
+    function importJSONData() {
+      try {
+        const parsed = JSON.parse(document.getElementById('import-json-area').value.trim());
+        if (!parsed || !parsed.sectors) throw new Error('Invalid format');
+        state = deepMergeState(parsed);
+        saveState();
+        updateHeaderBadges();
+        renderTopPills();
+        if (state.selectedSector) openSectorDrawer(state.selectedSector);
+        toggleBackupModal(false);
+        showToast('Office state restored!');
+      } catch (err) {
+        showToast('Invalid JSON backup code.');
+      }
+    }
+
+    // =========================================================================
+    // 9. HEADER BADGES, LIVE CLOCK & TOASTS
+    // =========================================================================
+    function updateHeaderBadges() {
+      document.getElementById('header-inbox-count').textContent = state.inbox.length;
+      const rec = computeFocusRecommendation();
+      document.getElementById('radar-pill-text').textContent = `Focus Radar: ${rec.sectorName}`;
+
+      const isWork = state.dayMode === 'workday';
+      const modeLabel = document.getElementById('header-mode-label');
+      const modeDot = document.getElementById('header-mode-dot');
+      if (modeLabel) modeLabel.textContent = isWork ? 'Shift Day' : 'Off Day';
+      if (modeDot) modeDot.className = isWork ? 'w-2 h-2 rounded-full bg-emerald-500' : 'w-2 h-2 rounded-full bg-violet-500';
+
+      const curBlock = getCurrentScheduleBlock();
+      const hudTime = document.getElementById('hud-block-time');
+      const hudTitle = document.getElementById('hud-block-title');
+      if (hudTime) hudTime.textContent = `NOW • ${curBlock.time}`;
+      if (hudTitle) hudTitle.textContent = curBlock.title;
+    }
+
+    function updateClock() {
+      const now = new Date();
+      document.getElementById('live-clock-badge').textContent = now.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+      updateHeaderBadges();
+    }
+
+    function showToast(msg, withUndo = false) {
+      const container = document.getElementById('toast-container');
+      const el = document.createElement('div');
+      el.className = 'pointer-events-auto bg-slate-900/95 text-white px-4 py-2.5 rounded-full text-xs font-bold shadow-xl border border-slate-700 flex items-center gap-3 transition-all duration-300';
+      el.innerHTML = `<span>${escapeHTML(msg)}</span>${withUndo ? `<button onclick="undoLastDelete(); this.parentElement.remove();" class="text-amber-400 hover:underline font-extrabold cursor-pointer">Undo</button>` : ''}`;
+      container.appendChild(el);
+      setTimeout(() => {
+        el.style.opacity = '0';
+        el.style.transform = 'translateY(-6px)';
+        setTimeout(() => el.remove(), 280);
+      }, withUndo ? 4200 : 2500);
+    }
+
+    function escapeHTML(str) {
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    // =========================================================================
+    // 10. BOOTSTRAP
+    // =========================================================================
+    window.addEventListener('resize', resizeCanvas);
+
+    window.addEventListener('DOMContentLoaded', () => {
+      resizeCanvas();
+      fitCameraToOffice(false);
+      renderTopPills();
+      updateHeaderBadges();
+      updateClock();
+      setInterval(updateClock, 15000);
+      requestAnimationFrame(renderOffice);
+    });
+  </script>
+</body>
+</html>
